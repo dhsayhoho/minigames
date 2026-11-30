@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#F6F2EA">
+<title>미러 퍼즐</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<div id="app">
+
+  <section id="title" class="screen active">
+    <svg class="logo" viewBox="0 0 90 70" aria-hidden="true">
+      <polygon points="45,5 45,65 5,45 15,15" fill="#7F77DD"/>
+      <polygon points="45,5 45,65 85,45 75,15" fill="#AFA9EC"/>
+      <line x1="45" y1="0" x2="45" y2="70" stroke="#534AB7" stroke-dasharray="3 3"/>
+    </svg>
+    <h1>미러 퍼즐</h1>
+    <p class="sub">두 조각, 하나의 대칭</p>
+    <button id="btn-start" class="primary big">시작하기</button>
+    <p class="hint-text" id="continue-label"></p>
+    <div class="chapters" id="chapters"></div>
+    <p class="hint-text">데모: 챕터를 눌러 바로 이동</p>
+  </section>
+
+  <section id="game" class="screen">
+    <header class="top">
+      <button id="btn-home" class="icon" aria-label="처음으로">‹</button>
+      <div class="level" id="level-label">1-1</div>
+      <div class="timer" id="timer"></div>
+      <button id="btn-hint" class="icon hint" aria-label="힌트">🔍<span id="hint-count">3</span></button>
+    </header>
+    <div class="timebar"><div id="timebar-fill"></div></div>
+    <div class="play" id="play">
+      <svg id="stage" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="toast" id="toast"></div>
+    </div>
+    <footer class="controls">
+      <button id="btn-rotate" class="icon tool" aria-label="회전">⟳<small>회전</small></button>
+      <button id="btn-flip" class="icon tool" aria-label="뒤집기">⇋<small>뒤집기</small></button>
+      <button id="btn-reset" class="icon tool" aria-label="되돌리기">↺<small>처음대로</small></button>
+      <button id="btn-check" class="primary">정답</button>
+    </footer>
+  </section>
+
+  <div id="overlay" class="overlay">
+    <div class="card">
+      <svg id="result-shape" viewBox="0 0 100 100"></svg>
+      <h2 id="result-title">완성</h2>
+      <div class="stars" id="stars"></div>
+      <p class="sub" id="result-detail"></p>
+      <button id="btn-next" class="primary big">다음 단계</button>
+      <button id="btn-retry" class="ghost">같은 단계 새 문제</button>
+    </div>
+  </div>
+
+</div>
+<script src="src/puzzle.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
