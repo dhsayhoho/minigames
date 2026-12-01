@@ -81,9 +81,13 @@
     $('continue-label').textContent = lv > 1 ? levelName(lv) + ' 단계부터' : '';
     const box = $('chapters');
     box.innerHTML = '';
+    // 주소 끝에 ?unlock 을 붙이면 시험용으로 모든 챕터가 열린다
+    const unlockAll = /[?&]unlock\b/.test(location.search);
     ['1 입문', '2 회전', '3 뒤집기', '4 대각선', '5 마스터', '무한'].forEach((name, i) => {
       const b = document.createElement('button');
-      b.textContent = name;
+      const open = unlockAll || lv >= i * 20 + 1;
+      b.textContent = open ? name : '🔒 ' + name;
+      b.disabled = !open;
       b.onclick = () => startLevel(i * 20 + 1);
       box.appendChild(b);
     });
@@ -91,8 +95,9 @@
   }
 
   // ---------- 단계 시작 ----------
-  function startLevel(level, attempt) {
+  function startLevel(level, attempt, opts) {
     attempt = attempt || 0;
+    opts = opts || {};
     const puzzle = P.generate(level, level * 7919 + attempt * 104729 + 17);
     const cfg = puzzle.cfg;
     stopTimer();
@@ -103,7 +108,8 @@
         color: cfg.sameColor ? SAME_COLOR : COLORS[i], loc: 'tray', x: 0, y: 0, gone: false,
       })),
       selected: null, wrong: 0, hintUsed: false, done: false,
-      startedAt: Date.now(), timeLeft: cfg.time,
+      startedAt: Date.now(), timeLeft: cfg.time, paused: false,
+      tutorial: level === 1 && (opts.tutorial || !store.get('tutorial', false)),
     };
     $('level-label').textContent = levelName(level) + (cfg.boss ? ' 보스' : '');
     $('btn-rotate').disabled = !cfg.rotate;
@@ -113,11 +119,31 @@
     show('game');
     layout();
     buildStage();
-    startTimer();
-    if (level === 1 && !store.get('tutorial', false)) {
-      setTimeout(() => toast('조각을 끌어와 붙이고 정답을 눌러요', 2600), 400);
-      store.set('tutorial', true);
+    const begin = () => {
+      st.paused = false;
+      st.startedAt = Date.now();
+      startTimer();
+      coachUpdate();
+      const me = st;
+      if (cfg.boss) setTimeout(() => { if (st === me) toast('보스 문제! 힌트를 쓸 수 없어요', 2200); }, 300);
+    };
+    const intro = introFor(level, st.tutorial);
+    if (intro) {
+      st.paused = true;
+      stopTimer();
+      $('timer').textContent = '';
+      showIntro(intro, begin);
+    } else {
+      begin();
     }
+  }
+
+  // 챕터 첫 단계에서 한 번만 보여 주는 새 기술 안내
+  function introFor(level, tutorial) {
+    if (tutorial) return 'basics';
+    if (level === 1 || (level - 1) % 20 !== 0 || level > 101) return null;
+    const key = level > 100 ? 6 : Math.ceil(level / 20);
+    return store.get('intros', []).includes(key) ? null : key;
   }
 
   // ---------- 배치 ----------
@@ -269,7 +295,7 @@
     void p.inner.getBoundingClientRect();
     p.inner.style.transition = '';
     p.inner.style.transform = '';
-    if (p.loc === 'board') setTimeout(() => placeOnBoard(p, 2.5), 160);
+    if (p.loc === 'board') setTimeout(() => { placeOnBoard(p, 2.5); coachUpdate(); }, 160);
   }
 
   // ---------- 터치 / 마우스 ----------
@@ -332,6 +358,7 @@
         toTray(p);
       }
       updateLabel();
+      coachUpdate();
       return;
     }
     // 짧게 톡 누른 것만 탭으로 친다. 누르고 있다가 뗀 건 아무 일도 안 일어남
@@ -389,6 +416,8 @@
     st.done = true;
     stopTimer();
     select(null);
+    if (st.tutorial) store.set('tutorial', true);
+    coachUpdate();
     const elapsed = (Date.now() - st.startedAt) / 1000;
     for (const p of [a, b]) p.path.setAttribute('fill', a.color);
     for (const p of st.pieces) if (p !== a && p !== b) p.g.classList.add('gone');
@@ -506,6 +535,7 @@
     store.set('hints', hints() - 1);
     updateHint();
     updateLabel();
+    coachUpdate();
     toast('오답 조각 하나를 치웠어요');
   }
 
@@ -530,10 +560,176 @@
     }
     select(null);
     updateLabel();
+    coachUpdate();
+  }
+
+  // ---------- 튜토리얼 (1-1 따라하기) ----------
+  const coach = $('coach');
+  let coachState = null, coachRaf = 0;
+
+  const pieceCenter = (p) => {
+    const sz = P.size(p.cells);
+    return { x: p.vis.tx + sz.w * p.vis.sc / 2, y: p.vis.ty + sz.h * p.vis.sc / 2 };
+  };
+  const boardPoint = (x, y, cells) => {
+    const sz = P.size(cells);
+    return { x: L.board.x + (x + sz.w / 2) * L.S, y: L.board.y + (y + sz.h / 2) * L.S };
+  };
+  const slotCenter = (p) => { const s = L.slots[p.slot]; return { x: s.x + s.w / 2, y: s.y + s.h / 2 }; };
+
+  // p를 other 옆 어디에 붙이면 대칭이 되는지 (조립판 칸 좌표). 판 안쪽 자리를 고른다
+  function answerSpot(p, other) {
+    const sa = P.size(other.cells), sb = P.size(p.cells);
+    const cols = L.board.w / L.S, rows = L.board.h / L.S;
+    let best = null;
+    for (let dy = -sb.h; dy <= sa.h; dy++) {
+      for (let dx = -sb.w; dx <= sa.w; dx++) {
+        const r = P.combine(other.cells, p.cells, dx, dy);
+        if (r.overlap || !r.touching || !P.symmetryAxes(r.cells).length) continue;
+        const x = other.x + dx, y = other.y + dy;
+        const out = (x < 0 || y < 0 || x + sb.w > cols || y + sb.h > rows) ? 100 : 0;
+        const score = out + Math.abs(dy) + Math.abs(dx) * 0.1;
+        if (!best || score < best.score) best = { x, y, score };
+      }
+    }
+    return best;
+  }
+
+  function coachUpdate() {
+    $('btn-check').classList.remove('pulse');
+    if (!st || !st.tutorial || st.done || st.paused || !$('game').classList.contains('active')) return coachSet(null);
+    const on = boardPieces();
+    const ans = st.pieces.filter((p) => p.answer);
+    if (on.length === 0) {
+      const p = ans[0];
+      return coachSet('아래 조각 하나를 위쪽 판으로 끌어와요',
+        () => pieceCenter(p), () => ({ x: L.board.x + L.board.w / 2, y: L.board.y + L.board.h * 0.4 }));
+    }
+    const stray = on.find((p) => !p.answer);
+    if (stray) {
+      return coachSet('짝이 아닌 조각이에요. 아래 칸으로 돌려보내요',
+        () => pieceCenter(stray), () => slotCenter(stray));
+    }
+    if (on.length === 1) {
+      const b = on[0], p = ans.find((q) => q !== b);
+      const spot = answerSpot(p, b);
+      return coachSet('짝이 되는 조각을 옆에 붙여요. 자석처럼 붙어요',
+        () => pieceCenter(p), () => (spot ? boardPoint(spot.x, spot.y, p.cells) : pieceCenter(b)));
+    }
+    const [a, b] = on;
+    const ix = b.x - a.x, iy = b.y - a.y;
+    const whole = Math.abs(ix - Math.round(ix)) < 0.01 && Math.abs(iy - Math.round(iy)) < 0.01;
+    const r = whole ? P.combine(a.cells, b.cells, Math.round(ix), Math.round(iy)) : null;
+    if (r && !r.overlap && r.touching && P.symmetryAxes(r.cells).length) {
+      $('btn-check').classList.add('pulse');
+      return coachSet('접으면 딱 겹치는 모양이 됐어요! 정답을 눌러요');
+    }
+    const spot = answerSpot(b, a);
+    return coachSet(r && r.touching ? '붙은 자리를 바꿔 봐요. 똑같아지는 자리가 있어요' : '두 조각을 맞닿게 붙여요',
+      () => pieceCenter(b), () => (spot ? boardPoint(spot.x, spot.y, b.cells) : pieceCenter(a)));
+  }
+
+  function coachSet(text, from, to) {
+    coach.textContent = text || '';
+    coach.classList.toggle('show', !!text);
+    if (text) coach.style.top = (L.trayTop - 10) + 'px';
+    coachState = text && from && to ? { from, to, t0: performance.now() } : null;
+    if (coachState && !coachRaf) coachRaf = requestAnimationFrame(coachFrame);
+    if (!coachState && L && L.hand) L.hand.style.opacity = 0;
+  }
+
+  // 손가락이 조각에서 목적지까지 끌고 가는 시범을 되풀이
+  function coachFrame(now) {
+    coachRaf = 0;
+    if (!coachState) return;
+    if (!L.hand || !L.hand.isConnected) {
+      L.hand = el('g', { class: 'coach-hand' }, stage);
+      el('circle', { r: 20, class: 'ring' }, L.hand);
+      el('circle', { r: 8, class: 'dot' }, L.hand);
+    }
+    if (stage.lastChild !== L.hand) stage.appendChild(L.hand);
+    const k = ((now - coachState.t0) % 2400) / 2400;
+    const a = coachState.from(), b = coachState.to();
+    let t = 1, op = 0;
+    if (k < 0.15) { t = 0; op = k / 0.15; }
+    else if (k < 0.7) { const u = (k - 0.15) / 0.55; t = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; op = 1; }
+    else if (k < 0.85) { op = 1 - (k - 0.7) / 0.15; }
+    if (drag && drag.moved) op = 0;
+    L.hand.setAttribute('transform', `translate(${a.x + (b.x - a.x) * t} ${a.y + (b.y - a.y) * t})`);
+    L.hand.style.opacity = op;
+    coachRaf = requestAnimationFrame(coachFrame);
+  }
+
+  // ---------- 새 기술 안내 카드 ----------
+  const INTROS = {
+    basics: { tag: '게임 방법', title: '두 조각으로 대칭 만들기', art: 'basics',
+      text: '조각 4개 중 2개를 골라 맞닿게 붙여요. 접었을 때 딱 겹치는 모양(대칭)이 되면 정답이에요.' },
+    2: { tag: '챕터 2 · 새 기술', title: '회전', art: 'rotate',
+      text: '조각을 눌러 고르고 회전 버튼을 눌러요. 조각을 두 번 톡톡 눌러도 돌아가요. 가로로 접는 대칭도 나와요.' },
+    3: { tag: '챕터 3 · 새 기술', title: '뒤집기', art: 'flip',
+      text: '조각을 눌러 고르고 뒤집기 버튼을 누르면 왼쪽과 오른쪽이 바뀌어요.' },
+    4: { tag: '챕터 4 · 새 규칙', title: '대각선 대칭', art: 'diag',
+      text: '비스듬하게 접는 대칭도 정답이에요. 이제 조각 색이 모두 같아서 모양만 보고 골라야 해요.' },
+    5: { tag: '챕터 5 · 새 규칙', title: '제한 시간', art: 'time',
+      text: '시간 안에 맞혀야 해요. 시간이 다 되면 같은 단계의 새 문제로 다시 도전해요.' },
+    6: { tag: '무한 모드', title: '끝없는 도전', art: 'infinite',
+      text: '지금까지 나온 규칙이 모두 섞여 나와요. 갈수록 조각이 커져요.' },
+  };
+
+  function introArt(kind) {
+    const svg = $('intro-art');
+    svg.innerHTML = '';
+    const shape = (cells, fill, cls, parent, dx, dy) => {
+      const g = el('g', { class: cls || '' }, parent || svg);
+      el('path', { d: outlinePath(cells.map(([x, y]) => [x + (dx || 0), y + (dy || 0)])), fill }, g);
+      return g;
+    };
+    const axis = (x1, y1, x2, y2) => {
+      const g = el('g', { class: 'ia-axis' }, svg);
+      el('line', { class: 'ia-axis-line', x1, y1, x2, y2 }, g);
+    };
+    if (kind === 'basics') {
+      shape([[1, 0], [0, 1], [1, 1], [1, 2], [0, 2]], COLORS[0]);
+      shape([[2, 0], [3, 1], [2, 1], [2, 2], [3, 2]], COLORS[1], 'ia-move');
+      axis(2, -0.6, 2, 3.6);
+    } else if (kind === 'rotate') {
+      shape([[0, 0], [0, 1], [0, 2], [1, 2]], COLORS[1], 'ia-rot', null, 1.5, 0);
+    } else if (kind === 'flip') {
+      shape([[0, 0], [1, 0], [0, 1], [0, 2]], COLORS[2], 'ia-flip', null, 1.5, 0);
+    } else if (kind === 'diag') {
+      shape([[0, 0], [0, 1], [1, 1], [0, 2], [1, 2], [2, 2]], SAME_COLOR, null, null, 0.5, 0);
+      axis(4, -0.5, -0.5, 4);
+    } else if (kind === 'time') {
+      const t = el('text', { x: 2, y: 0.9, 'font-size': 1.8 }, svg);
+      t.textContent = '⏱';
+      el('rect', { x: 0, y: 2.6, width: 4, height: 0.4, rx: 0.2, fill: '#EDE7DB' }, svg);
+      el('rect', { x: 0, y: 2.6, width: 4, height: 0.4, rx: 0.2, fill: '#C0392B', class: 'ia-bar' }, svg);
+    } else {
+      const t = el('text', { x: 2, y: 1.5, 'font-size': 3, fill: COLORS[0] }, svg);
+      t.textContent = '∞';
+    }
+  }
+
+  function showIntro(key, onClose) {
+    const info = INTROS[key];
+    $('intro-tag').textContent = info.tag;
+    $('intro-title').textContent = info.title;
+    $('intro-text').textContent = info.text;
+    introArt(info.art);
+    $('btn-intro-ok').onclick = () => {
+      $('intro').classList.remove('show');
+      if (typeof key === 'number') {
+        const seen = store.get('intros', []);
+        if (!seen.includes(key)) { seen.push(key); store.set('intros', seen); }
+      }
+      onClose();
+    };
+    $('intro').classList.add('show');
   }
 
   $('btn-start').onclick = () => startLevel(store.get('level', 1));
-  $('btn-home').onclick = () => { stopTimer(); renderTitle(); };
+  $('btn-home').onclick = () => { stopTimer(); renderTitle(); coachUpdate(); };
+  $('btn-howto').onclick = () => startLevel(1, 0, { tutorial: true });
   $('btn-rotate').onclick = () => (st.selected ? transformPiece(st.selected, 'rotate') : toast('먼저 조각을 눌러 선택하세요'));
   $('btn-flip').onclick = () => (st.selected ? transformPiece(st.selected, 'flip') : toast('먼저 조각을 눌러 선택하세요'));
   $('btn-reset').onclick = resetPieces;
@@ -548,6 +744,7 @@
     buildStage();
     if (sel) select(sel);
     for (const p of st.pieces) if (p.gone) p.g.classList.add('gone');
+    coachUpdate();
   });
 
   renderTitle();

@@ -87,3 +87,38 @@ button.hint:disabled { opacity: 0.35; }
 .stars span { color: #D8D2C4; transform: scale(0); animation: star .35s ease-out forwards; }
 .stars span.on { color: var(--gold); }
 @keyframes star { 0% { transform: scale(0); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+/* 챕터 잠금 */
+.chapters button:disabled { opacity: 0.45; cursor: default; }
+
+/* 튜토리얼 안내 말풍선과 손가락 */
+.coach { position: absolute; left: 50%; transform: translate(-50%, -100%); max-width: calc(100% - 40px); width: max-content;
+  background: #FFFDF8; color: var(--ink); border: 2px solid var(--accent-2); border-radius: 14px; padding: 8px 14px;
+  font-size: 14px; line-height: 1.4; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+  opacity: 0; transition: opacity .25s; pointer-events: none; }
+.coach.show { opacity: 1; }
+.coach-hand { pointer-events: none; }
+.coach-hand .ring { fill: rgba(83,74,183,0.16); stroke: var(--accent); stroke-width: 2; }
+.coach-hand .dot { fill: var(--accent); }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(83,74,183,0.55); } 100% { box-shadow: 0 0 0 14px rgba(83,74,183,0); } }
+button.primary.pulse { background: var(--accent); animation: pulse 1.1s ease-out infinite; }
+
+/* 새 기술 안내 카드 */
+.intro-tag { margin: 0; font-size: 12px; font-weight: 700; color: var(--accent); }
+#intro-art { width: 150px; height: 125px; }
+.intro-text { margin: 0 0 6px; color: var(--ink-2); font-size: 14px; line-height: 1.5; text-align: center; word-break: keep-all; }
+#intro-art path { stroke: rgba(0,0,0,0.18); stroke-width: 0.05; stroke-linejoin: round; }
+#intro-art .ia-axis-line { stroke: var(--gold); stroke-width: 0.1; stroke-dasharray: 0.25 0.18; stroke-linecap: round; }
+#intro-art .ia-move, #intro-art .ia-rot, #intro-art .ia-flip, #intro-art .ia-bar { transform-box: fill-box; transform-origin: center; }
+#intro-art .ia-bar { transform-origin: left center; }
+@keyframes iaSlide { 0%, 15% { transform: translate(1.4px, 0.6px); } 45%, 100% { transform: none; } }
+@keyframes iaAxis { 0%, 48% { opacity: 0; } 62%, 92% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes iaRot { 0%, 15% { transform: rotate(0); } 25%, 40% { transform: rotate(90deg); } 50%, 65% { transform: rotate(180deg); } 75%, 90% { transform: rotate(270deg); } 100% { transform: rotate(360deg); } }
+@keyframes iaFlip { 0%, 30% { transform: scaleX(1); } 50%, 80% { transform: scaleX(-1); } 100% { transform: scaleX(1); } }
+@keyframes iaBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+#intro-art .ia-move { animation: iaSlide 3s ease-out infinite; }
+#intro-art .ia-axis { animation: iaAxis 3s linear infinite; }
+#intro-art .ia-rot { animation: iaRot 4s ease-in-out infinite; }
+#intro-art .ia-flip { animation: iaFlip 2.6s ease-in-out infinite; }
+#intro-art .ia-bar { animation: iaBar 4s linear infinite; }
+#intro-art text { text-anchor: middle; dominant-baseline: central; }

@@ -21,7 +21,8 @@
     <button id="btn-start" class="primary big">시작하기</button>
     <p class="hint-text" id="continue-label"></p>
     <div class="chapters" id="chapters"></div>
-    <p class="hint-text">데모: 챕터를 눌러 바로 이동</p>
+    <p class="hint-text">챕터를 깨면 다음 챕터가 열려요</p>
+    <button id="btn-howto" class="ghost">게임 방법 다시 보기</button>
   </section>
 
   <section id="game" class="screen">
@@ -35,6 +36,7 @@
     <div class="play" id="play">
       <svg id="stage" xmlns="http://www.w3.org/2000/svg"></svg>
       <div class="toast" id="toast"></div>
+      <div class="coach" id="coach"></div>
     </div>
     <footer class="controls">
       <button id="btn-rotate" class="icon tool" aria-label="회전">⟳<small>회전</small></button>
@@ -52,6 +54,16 @@
       <p class="sub" id="result-detail"></p>
       <button id="btn-next" class="primary big">다음 단계</button>
       <button id="btn-retry" class="ghost">같은 단계 새 문제</button>
+    </div>
+  </div>
+
+  <div id="intro" class="overlay">
+    <div class="card">
+      <p class="intro-tag" id="intro-tag"></p>
+      <svg id="intro-art" viewBox="-1 -1 6 5"></svg>
+      <h2 id="intro-title"></h2>
+      <p class="intro-text" id="intro-text"></p>
+      <button id="btn-intro-ok" class="primary big">알겠어요</button>
     </div>
   </div>
 
