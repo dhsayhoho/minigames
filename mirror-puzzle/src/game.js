@@ -17,6 +17,19 @@
     set(k, v) { try { localStorage.setItem('mirror.' + k, JSON.stringify(v)); } catch (e) { /* 저장 불가 환경 */ } },
   };
 
+  // 플레이한 단계의 완성 모양 값을 기억해 두면, 앱을 다시 켰을 때 앞 단계들을 다시 계산하지 않아 바로 열린다.
+  // 문제 만드는 방식을 바꾸면 이름(shapes.v2)의 숫자를 올린다. 지금 묶음(20단계)과 바로 앞 묶음만 남긴다.
+  const SHAPES = 'shapes.v2';
+  P.setKeyStore({
+    get: (lv) => store.get(SHAPES, {})[lv],
+    set: (lv, k) => {
+      const m = store.get(SHAPES, {}), keep = P.blockStart(lv) - 20;
+      m[lv] = k;
+      for (const x in m) if (+x < keep) delete m[x];
+      store.set(SHAPES, m);
+    },
+  });
+
   let st = null;   // 현재 단계 상태
   let L = null;    // 화면 배치
 
@@ -99,12 +112,12 @@
   function startLevel(level, attempt, opts) {
     attempt = attempt || 0;
     opts = opts || {};
-    // 문제 생성이 실패하면 다음 시드로 몇 번 더 (같은 단계면 늘 같은 순서라 결과도 같다)
-    let puzzle = null;
-    for (let k = 0; k < 6 && !puzzle; k++) {
-      try { puzzle = P.generate(level, level * 7919 + attempt * 104729 + 17); } catch (e) { attempt++; }
-    }
-    if (!puzzle) { toast('문제를 만들지 못했어요. 다시 시도해 주세요'); return; }
+    // 같은 단계는 늘 같은 문제, 같은 챕터 안에서는 완성 모양이 겹치지 않는다 (puzzle.js)
+    let res = null;
+    try { res = P.puzzleFor(level, attempt); } catch (e) { res = null; }
+    if (!res) { toast('문제를 만들지 못했어요. 다시 시도해 주세요'); return; }
+    const puzzle = res.puzzle;
+    attempt = res.attempt;
     const cfg = puzzle.cfg;
     stopTimer();
     st = {

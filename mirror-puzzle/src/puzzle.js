@@ -227,14 +227,14 @@
     const boss = level <= 100 && step === 19;
     const extra = Math.max(0, Math.floor((level - 100) / 20)); // 무한 모드 성장
     const base = {
-      1: { n: 4, min: 7, max: 9, axes: ['v'], rotate: false, flip: false, wrong: 'far', sameColor: false, time: 0 },
+      1: { n: 5, min: 7, max: 10, axes: ['v'], rotate: false, flip: false, wrong: 'far', sameColor: false, time: 0 },
       2: { n: 5, min: 9, max: 12, axes: ['v', 'h'], rotate: true, flip: false, wrong: step < 10 ? 'far' : 'mid', sameColor: false, time: 0 },
       3: { n: 5, min: 10, max: 13, axes: ['v', 'h'], rotate: true, flip: true, wrong: 'mid', sameColor: false, time: 0 },
       4: { n: 6, min: 12, max: 16, axes: ['d', 'a', 'd', 'a', 'v', 'h'], rotate: true, flip: true, wrong: step < 5 ? 'mid' : 'near', sameColor: true, time: 0 },
       5: { n: 6, min: 14, max: 18, axes: ['v', 'h', 'd', 'a'], rotate: true, flip: true, wrong: 'near', sameColor: true, time: 60 },
     }[chapter];
     const cfg = Object.assign({ level, chapter, step, boss }, base);
-    if (chapter === 1 && step < 5) cfg.min = 6, cfg.max = 8;
+    if (chapter === 1 && step < 5) cfg.min = 6, cfg.max = 9;
     if (boss) { cfg.min += 2; cfg.max += 2; cfg.wrong = 'near'; if (cfg.time) cfg.time = 45; }
     if (extra) { cfg.n = Math.min(8, 6 + extra); cfg.min += extra * 2; cfg.max += extra * 2; }
     // 판(n×n)이 커지지 않으니 조각 크기도 상한을 둔다. 없으면 600단계쯤부터 문제를 만들 수 없다
@@ -244,13 +244,18 @@
     return cfg;
   }
 
-  function generate(level, seed) {
+  // 돌리거나 뒤집어도 같은 모양이면 같은 값 (모양 겹침 확인용)
+  const shapeKey = (cells) => orientations(cells).map(canon).sort()[0];
+
+  // avoid: 이 모양들(shapeKey)과 같은 완성 모양은 만들지 않는다
+  function generate(level, seed, avoid) {
     const cfg = levelConfig(level);
     const rand = rng(seed);
     for (let t = 0; t < 300; t++) {
       const axis = pick(rand, cfg.axes);
       const full = makeSymmetric(rand, cfg.n, axis, cfg.min, cfg.max);
       if (!full) continue;
+      if (avoid && avoid.has(shapeKey(full))) continue;
       const parts = cutInTwo(rand, full, cfg.allowCongruent);
       if (!parts) continue;
       const [a, b] = parts;
@@ -289,8 +294,48 @@
     throw new Error('puzzle generation failed for level ' + level);
   }
 
+  // ---------- 단계별 문제 (같은 단계는 늘 같은 문제, 같은 챕터 안에서는 완성 모양이 겹치지 않게) ----------
+  const seedFor = (level, attempt) => level * 7919 + attempt * 104729 + 17;
+  const blockStart = (level) => level - ((level - 1) % 20); // 챕터(무한 모드는 20단계 묶음) 첫 단계
+  const cache = new Map();
+  // 단계별 완성 모양 값(shapeKey)을 기기에 저장해 두는 곳 (게임이 setKeyStore 로 넣어 준다).
+  // 값은 계산하면 늘 같으므로 저장은 속도만 빠르게 할 뿐 문제 내용은 바꾸지 않는다.
+  let keyStore = null;
+  function levelKey(lv) {
+    const saved = keyStore && keyStore.get(lv);
+    if (saved) return saved;
+    return shapeKey(puzzleFor(lv, 0).puzzle.full); // puzzleFor 가 저장까지 한다
+  }
+
+  // attempt 번째 문제를 만든다. 같은 묶음의 앞 단계들(각각 0번째 문제)과 이 단계의 앞선 시도들과는 완성 모양이 다르다.
+  // 만들기에 실패하면 다음 시도 번호로 넘어가며, 실제로 쓴 번호를 attempt 로 돌려준다.
+  function puzzleFor(level, attempt) {
+    attempt = attempt || 0;
+    const key = level + ':' + attempt;
+    if (cache.has(key)) return cache.get(key);
+    const own = new Set();   // 이 단계의 앞선 시도들
+    for (let a = 0; a < attempt; a++) own.add(shapeKey(puzzleFor(level, a).puzzle.full));
+    const all = new Set(own); // + 같은 묶음의 앞 단계들
+    for (let lv = blockStart(level); lv < level; lv++) all.add(levelKey(lv));
+    const near = new Set(own); // + 바로 앞 단계만
+    if (level > blockStart(level)) near.add(levelKey(level - 1));
+    // 겹치지 않는 모양이 바닥나면(작은 단계에서 새 문제를 여러 번 누를 때) 조건을 차례로 푼다
+    let res = null;
+    for (const avoid of [all, near, null]) {
+      for (let a = attempt; a < attempt + 6 && !res; a++) {
+        try { res = { puzzle: generate(level, seedFor(level, a), avoid), attempt: a }; } catch (e) { /* 다음 번호로 */ }
+      }
+      if (res) break;
+    }
+    if (!res) throw new Error('puzzle generation failed for level ' + level);
+    cache.set(key, res);
+    if (attempt === 0 && keyStore) keyStore.set(level, shapeKey(res.puzzle.full));
+    return res;
+  }
+  const setKeyStore = (s) => { keyStore = s; };
+
   const api = { normalize, size, rotate, flip, canon, orientations, congruent, isConnected,
-    symmetryAxes, combine, canFormSymmetric, levelConfig, generate };
+    symmetryAxes, combine, canFormSymmetric, levelConfig, generate, shapeKey, seedFor, puzzleFor, setKeyStore, blockStart };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Puzzle = api;
 })(this);
