@@ -15,7 +15,7 @@ python -m http.server 5180
 브라우저에서 http://127.0.0.1:5180 을 연다. 잠긴 챕터까지 시험하려면 http://127.0.0.1:5180/?unlock 으로 연다. 휴대폰과 PC가 같은 와이파이라면 `--bind 0.0.0.0`으로 띄우고 PC의 IP 주소로 접속해 폰에서도 해볼 수 있다.
 
 ## 폰에 테스트 설치 (PC 없이)
-`mirror-puzzle/`이 바뀐 채로 `main`에 푸시되면 GitHub Actions가 테스트용 APK를 만들어 [Releases의 test-build](https://github.com/dhsayhoho/minigames/releases/tag/test-build)에 올린다(5~10분). 폰에서 이 페이지를 열어 APK를 받아 설치한다. 처음 한 번은 '출처를 알 수 없는 앱 설치'를 허용해야 한다. 디버그 서명이라 구글 플레이 업로드용은 아니다.
+`mirror-puzzle/`이 바뀐 채로 `main`에 푸시되면 GitHub Actions가 테스트용 APK를 만들어 [Releases의 test-build](https://github.com/dhsayhoho/minigames/releases/tag/test-build)에 올린다(5~10분). 폰에서 이 페이지를 열어 APK를 받아 설치한다. 처음 한 번은 '출처를 알 수 없는 앱 설치'를 허용해야 한다. 저장소에 넣어 둔 테스트 전용 키(`android/app/test-debug.keystore`)로 서명해서 매번 같은 키라 업데이트 설치가 된다. 구글 플레이 업로드용은 아니다.
 
 ## 안드로이드 앱 (구글 플레이)
 Capacitor로 감싼 안드로이드 프로젝트가 `android/`에 있다. 빌드와 출시 방법은 [docs/google-play.md](docs/google-play.md), 스토어 설명문은 [docs/store-listing.md](docs/store-listing.md).

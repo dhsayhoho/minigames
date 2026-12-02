@@ -4,4 +4,6 @@ www/
 # 서명 키는 절대 저장소에 올리지 않는다
 *.jks
 *.keystore
+# 단, 테스트 빌드 전용 키는 일부러 올린다 (폰에서 업데이트 설치가 되도록)
+!mirror-puzzle/android/app/test-debug.keystore
 keystore.properties
