@@ -12,10 +12,11 @@
    등록비 $25(한 번만). 신분증 등으로 본인 확인을 한다. 며칠 걸릴 수 있다.
 
 ## 1. PC에서 프로젝트 받기
-저장소 폴더에서:
+저장소 폴더(`minigames`)에서 최신 내용을 받고, 게임 폴더(`mirror-puzzle`)로 들어가서:
 
 ```
 git pull origin main
+cd mirror-puzzle
 npm install
 npm run sync
 npm run open
@@ -44,8 +45,8 @@ Android Studio 위쪽의 ▶(Run) 버튼을 누른다.
 1. GitHub 저장소 → **Settings → Pages**
 2. Source: **Deploy from a branch**, Branch: **main**, 폴더: **/(root)** → Save
 3. 몇 분 뒤 아래 주소가 열린다.
-   - 개인정보처리방침: `https://dhsayhoho.github.io/minigames/privacy.html`
-   - 웹에서 게임 해 보기: `https://dhsayhoho.github.io/minigames/`
+   - 개인정보처리방침: `https://dhsayhoho.github.io/minigames/mirror-puzzle/privacy.html`
+   - 웹에서 게임 해 보기: `https://dhsayhoho.github.io/minigames/mirror-puzzle/`
 
 ## 5. Play Console에서 앱 만들기
 **앱 만들기**: 앱 이름 `미러 퍼즐`, 기본 언어 한국어, 앱/게임은 **게임**, 무료/유료는 **무료**.
@@ -98,6 +99,7 @@ Android Studio 위쪽의 ▶(Run) 버튼을 누른다.
 3. **광고 단위 → 보상형** 을 하나 만들고, 광고 단위 ID(`ca-app-pub-숫자/숫자`)를 `src/ads.js` 맨 위 `REWARDED_AD_ID`에 넣는다. 같은 곳의 `TESTING`을 `false`로 바꾼다.
 4. **app-ads.txt**: AdMob이 알려 주는 한 줄을 개발자 웹사이트 **최상위 주소**에 올려야 수익이 제대로 들어온다.
    - GitHub에 `dhsayhoho.github.io` 라는 이름의 저장소를 새로 만들고, 그 안에 `app-ads.txt` 파일을 올린 뒤 Pages를 켠다 → `https://dhsayhoho.github.io/app-ads.txt`
+   - 파일 내용은 minigames 저장소 최상위의 `app-ads.txt`와 같다. 개발자 계정 하나에 파일 하나라서 앞으로 낼 다른 게임도 같이 쓴다.
    - Play Console 스토어 등록정보의 **웹사이트**에 `https://dhsayhoho.github.io` 를 적는다.
 5. AdMob에서 **개인정보 및 메시지 → 유럽 규정(GDPR) 메시지**를 만들어 앱에 연결하고 **게시**한다.
    - 앱은 켤 때마다 동의 상태를 확인하고, 필요한 지역(유럽 등)에서는 이 메시지를 팝업으로 띄운다. 한국 사용자에게는 뜨지 않는다.
