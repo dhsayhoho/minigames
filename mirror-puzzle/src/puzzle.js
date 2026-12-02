@@ -319,7 +319,7 @@
     for (let lv = blockStart(level); lv < level; lv++) all.add(levelKey(lv));
     const near = new Set(own); // + 바로 앞 단계만
     if (level > blockStart(level)) near.add(levelKey(level - 1));
-    // 겹치지 않는 모양이 바닥나면(작은 단계에서 새 문제를 여러 번 누를 때) 조건을 차례로 푼다
+    // 겹치지 않는 모양이 바닥나면 조건을 차례로 푼다 (게임은 지금 attempt 0만 쓰고, 생성 실패 때만 다음 번호로 넘어간다)
     let res = null;
     for (const avoid of [all, near, null]) {
       for (let a = attempt; a < attempt + 6 && !res; a++) {

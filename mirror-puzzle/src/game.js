@@ -519,7 +519,7 @@
     starBox.style.display = o.stars ? '' : 'none';
     $('result-detail').textContent = o.detail;
     $('btn-next').textContent = o.next ? '다음 단계' : '다시 도전';
-    $('btn-next').onclick = () => (o.next ? startLevel(st.level + 1) : startLevel(st.level, st.attempt + 1));
+    $('btn-next').onclick = () => (o.next ? startLevel(st.level + 1) : startLevel(st.level, st.attempt));
     $('overlay').classList.add('show');
   }
 
@@ -574,7 +574,7 @@
     st.done = true;
     stopTimer();
     sfx('timeup');
-    showResult({ title: '시간 초과', detail: '같은 단계의 새 문제로 다시 도전해요', next: false });
+    showResult({ title: '시간 초과', detail: '같은 문제로 다시 도전해요', next: false });
   }
 
   // 보상형 광고를 보고, 끝까지 보면 onReward 실행. 보는 동안 시계는 멈춘다
@@ -768,7 +768,7 @@
     4: { tag: '챕터 4 · 새 규칙', title: '대각선 대칭', art: 'diag',
       text: '비스듬하게 접는 대칭도 정답이에요. 이제 조각 색이 모두 같아서 모양만 보고 골라야 해요.' },
     5: { tag: '챕터 5 · 새 규칙', title: '제한 시간', art: 'time',
-      text: '시간 안에 맞혀야 해요. 시간이 다 되면 같은 단계의 새 문제로 다시 도전해요.' },
+      text: '시간 안에 맞혀야 해요. 시간이 다 되면 같은 문제로 다시 도전해요.' },
     6: { tag: '무한 모드', title: '끝없는 도전', art: 'infinite',
       text: '지금까지 나온 규칙이 모두 섞여 나와요. 갈수록 조각이 커져요.' },
   };
@@ -851,7 +851,6 @@
   $('btn-reset').onclick = resetPieces;
   $('btn-check').onclick = check;
   $('btn-hint').onclick = useHint;
-  $('btn-retry').onclick = () => startLevel(st.level, st.attempt + 1);
 
   window.addEventListener('resize', () => {
     if (!st || !$('game').classList.contains('active')) return;
