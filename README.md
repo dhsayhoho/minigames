@@ -14,4 +14,9 @@
 - 이 표에 한 줄 추가한다.
 
 ## 최상위 파일
-- `app-ads.txt` AdMob 인증 파일 원본. 개발자 계정 하나에 하나라서 모든 게임이 같이 쓴다. 실제로는 `https://dhsayhoho.github.io/app-ads.txt` (별도 저장소 `dhsayhoho.github.io`)에 올려야 AdMob이 읽는다.
+- `app-ads.txt` AdMob 인증 파일 원본. 개발자 계정 하나에 하나라서 모든 게임이 같이 쓴다. 실제로 AdMob이 읽는 곳은 `https://dhsayhoho.github.io/app-ads.txt` (별도 저장소 `dhsayhoho.github.io`)다.
+
+## 웹에 공개되는 것
+게임 코드 저장소(이 저장소)는 웹 페이지로 공개하지 않는다. 스토어에 필요한 웹 주소는 모두 개발자 홈페이지 저장소 `dhsayhoho.github.io`에 둔다.
+- 홈페이지: https://dhsayhoho.github.io
+- 게임별 개인정보처리방침: `https://dhsayhoho.github.io/<게임>/privacy.html`

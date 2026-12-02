@@ -22,7 +22,7 @@ npm run sync
 npm run open
 ```
 
-- `npm run sync`: 웹 파일(`index.html`, `src/`, `privacy.html`)을 `www/`로 복사하고 안드로이드 프로젝트에 넣는다.
+- `npm run sync`: 웹 파일(`index.html`, `src/`)을 `www/`로 복사하고 안드로이드 프로젝트에 넣는다.
   **게임 코드를 고칠 때마다 다시 실행**한다.
 - `npm run open`: Android Studio로 `android/` 프로젝트를 연다.
 
@@ -40,13 +40,11 @@ Android Studio 위쪽의 ▶(Run) 버튼을 누른다.
    - 비밀번호와 파일을 안전한 곳에 백업한다. 앞으로 업데이트할 때마다 같은 키로 서명한다.
 3. **release** 를 골라 만든다. 결과물: `android/app/release/app-release.aab`
 
-## 4. 개인정보처리방침 주소 만들기 (GitHub Pages)
-구글 플레이는 데이터를 수집하지 않는 앱도 개인정보처리방침 주소를 요구한다.
-1. GitHub 저장소 → **Settings → Pages**
-2. Source: **Deploy from a branch**, Branch: **main**, 폴더: **/(root)** → Save
-3. 몇 분 뒤 아래 주소가 열린다.
-   - 개인정보처리방침: `https://dhsayhoho.github.io/minigames/mirror-puzzle/privacy.html`
-   - 웹에서 게임 해 보기: `https://dhsayhoho.github.io/minigames/mirror-puzzle/`
+## 4. 개인정보처리방침 주소
+구글 플레이는 개인정보처리방침을 웹 주소로 요구한다. 개발자 홈페이지 저장소(`dhsayhoho.github.io`)에 올려 두었다.
+- 개인정보처리방침: `https://dhsayhoho.github.io/mirror-puzzle/privacy.html`
+- 웹사이트(스토어 등록정보의 "웹사이트" 칸): `https://dhsayhoho.github.io`
+- 내용을 고칠 때는 `dhsayhoho.github.io` 저장소의 `mirror-puzzle/privacy.html`을 고친다. minigames 저장소에는 복사본을 두지 않는다.
 
 ## 5. Play Console에서 앱 만들기
 **앱 만들기**: 앱 이름 `미러 퍼즐`, 기본 언어 한국어, 앱/게임은 **게임**, 무료/유료는 **무료**.
@@ -54,7 +52,7 @@ Android Studio 위쪽의 ▶(Run) 버튼을 누른다.
 ### 앱 콘텐츠 (대시보드의 "앱 설정" 항목)
 | 항목 | 답 |
 |---|---|
-| 개인정보처리방침 | 4번의 privacy.html 주소 |
+| 개인정보처리방침 | `https://dhsayhoho.github.io/mirror-puzzle/privacy.html` |
 | 앱 액세스 권한 | 모든 기능을 제한 없이 이용 가능 |
 | 광고 | **예, 광고가 있음** (보상형 광고) |
 | 콘텐츠 등급 | 설문 작성(카테고리: 게임). 폭력·선정성·도박·사용자 간 소통·구매 모두 "아니요" → 전체이용가 수준 |
@@ -98,8 +96,8 @@ Android Studio 위쪽의 ▶(Run) 버튼을 누른다.
 2. 앱 ID(`ca-app-pub-숫자~숫자`)를 `android/app/src/main/res/values/strings.xml`의 `admob_app_id`에 넣는다.
 3. **광고 단위 → 보상형** 을 하나 만들고, 광고 단위 ID(`ca-app-pub-숫자/숫자`)를 `src/ads.js` 맨 위 `REWARDED_AD_ID`에 넣는다. 같은 곳의 `TESTING`을 `false`로 바꾼다.
 4. **app-ads.txt**: AdMob이 알려 주는 한 줄을 개발자 웹사이트 **최상위 주소**에 올려야 수익이 제대로 들어온다.
-   - GitHub에 `dhsayhoho.github.io` 라는 이름의 저장소를 새로 만들고, 그 안에 `app-ads.txt` 파일을 올린 뒤 Pages를 켠다 → `https://dhsayhoho.github.io/app-ads.txt`
-   - 파일 내용은 minigames 저장소 최상위의 `app-ads.txt`와 같다. 개발자 계정 하나에 파일 하나라서 앞으로 낼 다른 게임도 같이 쓴다.
+   - **완료**: `dhsayhoho.github.io` 저장소에 올려 두었다 → `https://dhsayhoho.github.io/app-ads.txt`
+   - 개발자 계정 하나에 파일 하나라서 앞으로 낼 다른 게임도 같이 쓴다.
    - Play Console 스토어 등록정보의 **웹사이트**에 `https://dhsayhoho.github.io` 를 적는다.
 5. AdMob에서 **개인정보 및 메시지 → 유럽 규정(GDPR) 메시지**를 만들어 앱에 연결하고 **게시**한다.
    - 앱은 켤 때마다 동의 상태를 확인하고, 필요한 지역(유럽 등)에서는 이 메시지를 팝업으로 띄운다. 한국 사용자에게는 뜨지 않는다.

@@ -31,7 +31,7 @@ npm run open   # Android Studio로 열기
 - `src/sound.js` 효과음 (Web Audio로 합성, 소리 파일 없음)
 - `src/ads.js` 보상형 광고 (앱: AdMob, 웹: 시험용 가짜 광고). 광고 ID는 이 파일 맨 위
 - `src/style.css` 스타일과 모션
-- `privacy.html` 개인정보처리방침
+- 개인정보처리방침은 개발자 홈페이지 저장소에 있다: https://dhsayhoho.github.io/mirror-puzzle/privacy.html
 - `android/` 안드로이드 앱 프로젝트 (Capacitor)
 - `assets/` 아이콘·시작 화면 원본, 스토어용 이미지와 스크린샷
 - `scripts/build-web.js` 앱에 넣을 웹 파일을 `www/`로 복사
