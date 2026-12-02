@@ -507,26 +507,32 @@
     $('result-detail').textContent = o.detail;
     $('btn-next').textContent = o.next ? '다음 단계' : '다시 도전';
     $('btn-next').onclick = () => (o.next ? startLevel(st.level + 1) : startLevel(st.level, st.attempt + 1));
+    $('btn-ad-continue').hidden = !o.adContinue;
     $('overlay').classList.add('show');
   }
 
   // ---------- 시간 ----------
   let timerId = null;
-  function startTimer() {
+  const timeLimit = () => st.cfg.time + (st.timeBonus || 0);
+  function startTimer(resume) {
     const bar = document.querySelector('.timebar');
     bar.classList.toggle('on', !!st.cfg.time);
-    $('timebar-fill').style.transition = 'none';
-    $('timebar-fill').style.width = '100%';
-    $('timebar-fill').classList.remove('low');
-    $('timer').classList.remove('low');
+    if (!resume) {
+      $('timebar-fill').style.transition = 'none';
+      $('timebar-fill').style.width = '100%';
+      $('timebar-fill').classList.remove('low');
+      $('timer').classList.remove('low');
+    }
+    stopTimer();
     const tick = () => {
       const elapsed = Math.floor((Date.now() - st.startedAt) / 1000);
       if (st.cfg.time) {
-        const left = Math.max(0, st.cfg.time - elapsed);
+        const limit = timeLimit();
+        const left = Math.max(0, limit - elapsed);
         $('timer').textContent = '⏱ ' + fmt(left);
         $('timer').classList.toggle('low', left <= 10);
         $('timebar-fill').style.transition = '';
-        $('timebar-fill').style.width = (left / st.cfg.time * 100) + '%';
+        $('timebar-fill').style.width = (left / limit * 100) + '%';
         $('timebar-fill').classList.toggle('low', left <= 10);
         if (left > 0 && left <= 10 && left !== tick.last) { tick.last = left; sfx('tick'); }
         if (left <= 0) timeUp();
@@ -538,6 +544,18 @@
     timerId = setInterval(tick, 1000);
   }
   function stopTimer() { clearInterval(timerId); timerId = null; }
+  // 광고나 안내 카드가 떠 있는 동안 시계를 멈췄다가, 그 시간만큼 빼고 다시 간다
+  function pauseClock() {
+    if (!st || st.clockPausedAt) return;
+    st.clockPausedAt = Date.now();
+    stopTimer();
+  }
+  function resumeClock() {
+    if (!st || !st.clockPausedAt) return;
+    st.startedAt += Date.now() - st.clockPausedAt;
+    st.clockPausedAt = 0;
+    if (!st.done) startTimer(true);
+  }
   const fmt = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 
   function timeUp() {
@@ -545,21 +563,52 @@
     st.done = true;
     stopTimer();
     sfx('timeup');
-    showResult({ title: '시간 초과', detail: '같은 단계의 새 문제로 다시 도전해요', next: false });
+    showResult({ title: '시간 초과', detail: '같은 단계의 새 문제로 다시 도전해요', next: false, adContinue: !st.adContinued });
+  }
+
+  // 시간 초과 뒤 광고를 보면 같은 문제를 30초 더 (문제당 한 번)
+  function continueWithAd() {
+    if (!st || !st.done || st.win || st.adContinued) return;
+    const me = st;
+    watchAd(() => {
+      if (st !== me) return;
+      const limit = timeLimit();
+      st.adContinued = true;
+      st.timeBonus = (st.timeBonus || 0) + 30;
+      st.startedAt = Date.now() - limit * 1000; // 결과 카드를 보던 시간은 빼고 딱 30초 남게
+      st.done = false;
+      $('overlay').classList.remove('show');
+      startTimer(true);
+      toast('30초 더! 같은 문제를 이어서 풀어요', 2000);
+    });
+  }
+
+  // 보상형 광고를 보고, 끝까지 보면 onReward 실행. 보는 동안 시계는 멈춘다
+  function watchAd(onReward) {
+    if (!window.Ads) return toast('광고를 쓸 수 없어요');
+    const me = st;
+    const wasRunning = st && !st.done;
+    if (wasRunning) pauseClock();
+    window.Ads.showRewarded().then((earned) => {
+      if (st === me && wasRunning) resumeClock();
+      if (earned) { sfx('hint'); onReward(); }
+      else if (earned === null) toast('광고를 불러오지 못했어요. 잠시 뒤 다시 해 주세요', 2200);
+      else toast('광고를 끝까지 보면 받을 수 있어요', 2000);
+    });
   }
 
   // ---------- 힌트 ----------
   const hints = () => store.get('hints', 3);
   function updateHint() {
-    $('hint-count').textContent = hints();
+    $('hint-count').textContent = hints() > 0 ? hints() : '+';
     $('btn-hint').disabled = st && st.cfg.boss;
   }
   function useHint() {
     if (!st || st.done) return;
     if (st.cfg.boss) return toast('보스 문제는 힌트를 쓸 수 없어요');
-    if (hints() <= 0) return toast('힌트가 없어요. 별 3개로 깨면 하나 생겨요');
     const wrong = st.pieces.filter((p) => !p.answer && !p.gone);
     if (!wrong.length) return toast('남은 오답 조각이 없어요');
+    if (hints() <= 0) return offerAdHint();
     const p = wrong[0];
     p.gone = true;
     p.g.classList.add('gone');
@@ -572,6 +621,27 @@
     sfx('hint');
     toast('오답 조각 하나를 치웠어요');
   }
+
+  // 힌트가 없을 때: 광고 보고 힌트 받기 카드
+  function offerAdHint() {
+    pauseClock();
+    $('adoffer').classList.add('show');
+  }
+  function closeAdOffer() {
+    $('adoffer').classList.remove('show');
+    resumeClock();
+  }
+  $('btn-ad-cancel').onclick = closeAdOffer;
+  $('btn-ad-hint').onclick = () => {
+    $('adoffer').classList.remove('show');
+    resumeClock();
+    watchAd(() => {
+      store.set('hints', Math.min(MAX_HINTS, hints() + 1));
+      updateHint();
+      useHint();
+    });
+  };
+  $('btn-ad-continue').onclick = continueWithAd;
 
   // ---------- 기타 ----------
   let toastTimer = null;
@@ -805,7 +875,7 @@
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (hiddenAt && st && !st.done && !st.paused) st.startedAt += Date.now() - hiddenAt;
+    if (hiddenAt && st && !st.done && !st.paused && !st.clockPausedAt) st.startedAt += Date.now() - hiddenAt;
     hiddenAt = 0;
   });
 
@@ -814,6 +884,8 @@
   if (AppPlugin) {
     AppPlugin.addListener('backButton', () => {
       if ($('intro').classList.contains('show')) return $('btn-intro-ok').click();
+      if ($('adoffer').classList.contains('show')) return closeAdOffer();
+      if (document.querySelector('.fake-ad')) return;
       if ($('overlay').classList.contains('show')) {
         $('overlay').classList.remove('show');
         return $('btn-home').click();

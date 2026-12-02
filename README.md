@@ -25,6 +25,7 @@ npm run open   # Android Studio로 열기
 - `src/puzzle.js` 도형 변환, 대칭 판정, 문제 자동 생성 (화면과 무관, node에서도 실행 가능)
 - `src/game.js` 화면, 드래그·자석 붙이기, 판정, 별점, 힌트, 타이머, 뒤로가기
 - `src/sound.js` 효과음 (Web Audio로 합성, 소리 파일 없음)
+- `src/ads.js` 보상형 광고 (앱: AdMob, 웹: 시험용 가짜 광고). 광고 ID는 이 파일 맨 위
 - `src/style.css` 스타일과 모션
 - `privacy.html` 개인정보처리방침
 - `android/` 안드로이드 앱 프로젝트 (Capacitor)

@@ -53,8 +53,19 @@
       <h2 id="result-title">완성</h2>
       <div class="stars" id="stars"></div>
       <p class="sub" id="result-detail"></p>
+      <button id="btn-ad-continue" class="primary big ad" hidden>▶ 광고 보고 30초 더</button>
       <button id="btn-next" class="primary big">다음 단계</button>
       <button id="btn-retry" class="ghost">같은 단계 새 문제</button>
+    </div>
+  </div>
+
+  <div id="adoffer" class="overlay">
+    <div class="card">
+      <p class="intro-tag">무료 힌트</p>
+      <h2>힌트가 없어요</h2>
+      <p class="intro-text">짧은 광고를 끝까지 보면 힌트 1개를 받아 바로 써요.</p>
+      <button id="btn-ad-hint" class="primary big ad">▶ 광고 보고 힌트 받기</button>
+      <button id="btn-ad-cancel" class="ghost">다음에</button>
     </div>
   </div>
 
@@ -70,6 +81,7 @@
 
 </div>
 <script src="src/sound.js"></script>
+<script src="src/ads.js"></script>
 <script src="src/puzzle.js"></script>
 <script src="src/game.js"></script>
 </body>
