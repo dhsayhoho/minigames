@@ -9,6 +9,7 @@
   const MAX_HINTS = 9;
 
   const $ = (id) => document.getElementById(id);
+  const sfx = (name, arg, delay) => { if (window.Sound) window.Sound.play(name, arg, delay); };
   const stage = $('stage');
 
   const store = {
@@ -257,9 +258,10 @@
     for (const q of group) { q.x += dx; q.y += dy; if (q !== p) animateTo(q, targetFor(q)); }
   }
 
-  function placeOnBoard(p, settleDist) {
+  function placeOnBoard(p, settleDist, quiet) {
     keepInside(p, false);
     const snapped = snap(p, settleDist);
+    if (snapped) sfx('snap'); else if (!quiet) sfx('drop');
     if (snapped) keepInside(p, true);
     animateTo(p, targetFor(p), snapped ? 140 : 120);
     if (snapped) {
@@ -272,6 +274,7 @@
 
   function toTray(p) {
     p.loc = 'tray';
+    sfx('drop');
     animateTo(p, targetFor(p), 220);
   }
 
@@ -294,6 +297,7 @@
     }
     drawPiece(p);
     setVis(p, targetFor(p));
+    sfx(kind);
     // 바뀐 모양에서 시작해 원래 자세로 돌아오는 짧은 모션
     p.inner.style.transition = 'none';
     p.inner.style.transform = kind === 'rotate' ? 'rotate(-90deg)' : 'scaleX(-1)';
@@ -305,7 +309,7 @@
       setTimeout(() => {
         // 그 사이 끌고 있거나, 판에서 내려갔거나, 단계가 바뀌었으면 건드리지 않는다
         if (st !== me || st.done || p.gone || p.loc !== 'board' || (drag && drag.p === p)) return;
-        placeOnBoard(p, 2.5);
+        placeOnBoard(p, 2.5, true);
         coachUpdate();
       }, 160);
     }
@@ -344,6 +348,7 @@
       L.pieceLayer.appendChild(p.wrap);
       p.g.classList.add('dragging');
       select(p);
+      sfx('pick');
     }
     const sc = L.S;
     setVis(p, { tx: pt.x - drag.lx * sc, ty: pt.y - drag.ly * sc, sc });
@@ -383,6 +388,7 @@
     } else {
       lastTap = { p, t: now };
       select(st.selected === p ? null : p);
+      if (st.selected) sfx('select');
     }
   }
   stage.addEventListener('pointerup', endDrag);
@@ -408,6 +414,7 @@
         p.wrap.classList.remove('shake'); void p.wrap.getBoundingClientRect(); p.wrap.classList.add('shake');
       }
       if (navigator.vibrate) { try { navigator.vibrate([20, 40, 20]); } catch (e) { /* 무시 */ } }
+      sfx('wrong');
       return toast('대칭이 아니에요');
     }
     win(a, b, r.cells, axes[0]);
@@ -434,6 +441,7 @@
     const elapsed = (Date.now() - st.startedAt) / 1000;
     st.win = { a, b, cells, axis };
     applyWin(true);
+    sfx('win');
     if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) { /* 무시 */ } }
 
     // 제한 시간이 있으면 시간 안에 깨는 건 기본이라, 절반 안에 깨야 시간 별을 준다
@@ -491,7 +499,7 @@
     (o.stars || []).forEach((on, i) => {
       const s = document.createElement('span');
       s.textContent = '★';
-      if (on) s.className = 'on';
+      if (on) { s.className = 'on'; sfx('star', i, 0.15 + i * 0.18 + 0.2); }
       s.style.animationDelay = (0.15 + i * 0.18) + 's';
       starBox.appendChild(s);
     });
@@ -520,6 +528,7 @@
         $('timebar-fill').style.transition = '';
         $('timebar-fill').style.width = (left / st.cfg.time * 100) + '%';
         $('timebar-fill').classList.toggle('low', left <= 10);
+        if (left > 0 && left <= 10 && left !== tick.last) { tick.last = left; sfx('tick'); }
         if (left <= 0) timeUp();
       } else {
         $('timer').textContent = fmt(elapsed);
@@ -535,6 +544,7 @@
     if (st.done) return;
     st.done = true;
     stopTimer();
+    sfx('timeup');
     showResult({ title: '시간 초과', detail: '같은 단계의 새 문제로 다시 도전해요', next: false });
   }
 
@@ -559,6 +569,7 @@
     updateHint();
     updateLabel();
     coachUpdate();
+    sfx('hint');
     toast('오답 조각 하나를 치웠어요');
   }
 
@@ -749,6 +760,19 @@
     };
     $('intro').classList.add('show');
   }
+
+  function renderSound() {
+    const on = !window.Sound || window.Sound.isEnabled();
+    $('btn-sound').textContent = on ? '🔊 소리 켜짐' : '🔇 소리 꺼짐';
+    $('btn-sound').setAttribute('aria-pressed', String(on));
+  }
+  $('btn-sound').onclick = () => {
+    if (!window.Sound) return;
+    window.Sound.setEnabled(!window.Sound.isEnabled());
+    renderSound();
+    sfx('select');
+  };
+  renderSound();
 
   $('btn-start').onclick = () => startLevel(store.get('level', 1));
   $('btn-home').onclick = () => { stopTimer(); renderTitle(); coachUpdate(); };
