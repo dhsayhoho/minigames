@@ -9,6 +9,11 @@
   // 앱 ID는 android/app/src/main/res/values/strings.xml 의 admob_app_id 에서 따로 바꾼다.
   const REWARDED_AD_ID = 'ca-app-pub-3940256099942544/5224354917';
   const TESTING = true;
+  // 동의 팝업을 한국에서 시험해 보려면: true 로 바꾸고 TEST_DEVICE_IDS 에 내 폰의 테스트 기기 ID를 넣는다.
+  // (ID는 앱을 처음 실행하면 Android Studio Logcat에 "Use new ConsentDebugSettings.Builder().addTestDeviceHashedId(...)" 로 나온다)
+  // 그러면 유럽 사용자인 것처럼 동의 팝업이 뜬다. 출시 전에는 반드시 false.
+  const DEBUG_CONSENT_AS_EEA = false;
+  const TEST_DEVICE_IDS = [];
   // ============================
 
   const cap = root.Capacitor;
@@ -19,17 +24,28 @@
   let loaded = false;    // 광고 하나가 미리 받아져 있는지
   let loading = null;
   let showing = false;
+  let privacyRequired = false; // 사용자가 동의를 바꿀 수 있는 '개인정보 옵션' 버튼이 필요한지
 
   const remove = (h) => Promise.resolve(h).then((x) => x && x.remove && x.remove()).catch(() => {});
 
   function init() {
     if (ready) return ready;
     ready = (async () => {
-      await AdMob.initialize({ initializeForTesting: TESTING });
-      // 유럽 등 동의가 필요한 지역이면 구글 동의 창을 띄운다 (필요 없으면 아무 일도 없음)
+      // 13세 이상 대상 앱: 아동 대상 표시는 끄고, 광고 내용 등급은 '보호자 지도(PG)'까지만
+      await AdMob.initialize({
+        initializeForTesting: TESTING || TEST_DEVICE_IDS.length > 0,
+        testingDevices: TEST_DEVICE_IDS,
+        tagForChildDirectedTreatment: false,
+        tagForUnderAgeOfConsent: false,
+        maxAdContentRating: 'ParentalGuidance',
+      });
+      // 앱을 켤 때마다 동의 상태를 확인하고, 유럽 등 동의가 필요한 지역이면 구글 동의 팝업을 띄운다
       try {
-        let info = await AdMob.requestConsentInfo();
+        const opts = DEBUG_CONSENT_AS_EEA ? { debugGeography: 1, testDeviceIdentifiers: TEST_DEVICE_IDS } : {};
+        let info = await AdMob.requestConsentInfo(opts);
         if (info.status === 'REQUIRED' && info.isConsentFormAvailable) info = await AdMob.showConsentForm();
+        privacyRequired = info.privacyOptionsRequirementStatus === 'REQUIRED';
+        document.dispatchEvent(new Event('ads-privacy'));
         return info.canRequestAds !== false;
       } catch (e) {
         return true;
@@ -108,7 +124,23 @@
     }
   }
 
-  if (isNative) setTimeout(preload, 1500);
+  // 동의를 다시 고를 수 있는 구글 '개인정보 옵션' 창 (타이틀 화면 버튼에서 연다)
+  async function showPrivacyOptions() {
+    if (!isNative) return;
+    try {
+      await AdMob.showPrivacyOptionsForm();
+      const info = await AdMob.requestConsentInfo();
+      privacyRequired = info.privacyOptionsRequirementStatus === 'REQUIRED';
+      document.dispatchEvent(new Event('ads-privacy'));
+    } catch (e) { /* 무시 */ }
+  }
 
-  root.Ads = { showRewarded, preload, isNative: () => isNative };
+  // 앱을 켜자마자 동의 확인(필요하면 팝업) → 광고 하나 미리 받아 두기
+  if (isNative) setTimeout(preload, 800);
+
+  root.Ads = {
+    showRewarded, preload, showPrivacyOptions,
+    isNative: () => isNative,
+    privacyOptionsRequired: () => privacyRequired,
+  };
 })(window);

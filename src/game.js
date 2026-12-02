@@ -507,13 +507,11 @@
     $('result-detail').textContent = o.detail;
     $('btn-next').textContent = o.next ? '다음 단계' : '다시 도전';
     $('btn-next').onclick = () => (o.next ? startLevel(st.level + 1) : startLevel(st.level, st.attempt + 1));
-    $('btn-ad-continue').hidden = !o.adContinue;
     $('overlay').classList.add('show');
   }
 
   // ---------- 시간 ----------
   let timerId = null;
-  const timeLimit = () => st.cfg.time + (st.timeBonus || 0);
   function startTimer(resume) {
     const bar = document.querySelector('.timebar');
     bar.classList.toggle('on', !!st.cfg.time);
@@ -527,7 +525,7 @@
     const tick = () => {
       const elapsed = Math.floor((Date.now() - st.startedAt) / 1000);
       if (st.cfg.time) {
-        const limit = timeLimit();
+        const limit = st.cfg.time;
         const left = Math.max(0, limit - elapsed);
         $('timer').textContent = '⏱ ' + fmt(left);
         $('timer').classList.toggle('low', left <= 10);
@@ -563,24 +561,7 @@
     st.done = true;
     stopTimer();
     sfx('timeup');
-    showResult({ title: '시간 초과', detail: '같은 단계의 새 문제로 다시 도전해요', next: false, adContinue: !st.adContinued });
-  }
-
-  // 시간 초과 뒤 광고를 보면 같은 문제를 30초 더 (문제당 한 번)
-  function continueWithAd() {
-    if (!st || !st.done || st.win || st.adContinued) return;
-    const me = st;
-    watchAd(() => {
-      if (st !== me) return;
-      const limit = timeLimit();
-      st.adContinued = true;
-      st.timeBonus = (st.timeBonus || 0) + 30;
-      st.startedAt = Date.now() - limit * 1000; // 결과 카드를 보던 시간은 빼고 딱 30초 남게
-      st.done = false;
-      $('overlay').classList.remove('show');
-      startTimer(true);
-      toast('30초 더! 같은 문제를 이어서 풀어요', 2000);
-    });
+    showResult({ title: '시간 초과', detail: '같은 단계의 새 문제로 다시 도전해요', next: false });
   }
 
   // 보상형 광고를 보고, 끝까지 보면 onReward 실행. 보는 동안 시계는 멈춘다
@@ -641,7 +622,6 @@
       useHint();
     });
   };
-  $('btn-ad-continue').onclick = continueWithAd;
 
   // ---------- 기타 ----------
   let toastTimer = null;
@@ -843,6 +823,12 @@
     sfx('select');
   };
   renderSound();
+
+  // 유럽 등에서 광고 동의를 다시 고를 수 있는 버튼 (필요한 지역에서만 보인다)
+  const renderPrivacy = () => { $('btn-privacy').hidden = !(window.Ads && window.Ads.privacyOptionsRequired()); };
+  document.addEventListener('ads-privacy', renderPrivacy);
+  $('btn-privacy').onclick = () => window.Ads && window.Ads.showPrivacyOptions();
+  renderPrivacy();
 
   $('btn-start').onclick = () => startLevel(store.get('level', 1));
   $('btn-home').onclick = () => { stopTimer(); renderTitle(); coachUpdate(); };
