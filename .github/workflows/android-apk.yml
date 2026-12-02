@@ -1,0 +1,66 @@
+# main에 푸시할 때마다 테스트용 APK를 만들어 Releases의 "test-build"에 올린다.
+# 폰에서 https://github.com/dhsayhoho/minigames/releases/tag/test-build 를 열어 APK를 받아 설치한다.
+# (디버그 서명이라 구글 플레이 업로드용은 아니다. 플레이용 AAB는 Android Studio에서 업로드 키로 만든다.)
+name: "미러 퍼즐: 테스트 APK"
+
+on:
+  push:
+    branches: [main]
+    paths: ["mirror-puzzle/**", ".github/workflows/android-apk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mirror-puzzle
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mirror-puzzle/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install and sync web files into the Android project
+        run: |
+          npm ci
+          npm run sync
+
+      - name: Build debug APK
+        working-directory: mirror-puzzle/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK
+        run: |
+          VER=$(grep -m1 versionName android/app/build.gradle | sed 's/.*"\(.*\)".*/\1/')
+          cp android/app/build/outputs/apk/debug/app-debug.apk "mirror-puzzle-test-${VER}-${GITHUB_SHA::7}.apk"
+          ls -la *.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mirror-puzzle-test-apk
+          path: "mirror-puzzle/*.apk"
+
+      - name: Publish to the test-build release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete test-build --yes --cleanup-tag || true
+          gh release create test-build *.apk --prerelease --target "$GITHUB_SHA" \
+            --title "테스트 빌드 (폰 설치용)" \
+            --notes "커밋 ${GITHUB_SHA::7} 기준 테스트용 APK. 폰에서 APK를 눌러 내려받고 설치하세요. 처음엔 '출처를 알 수 없는 앱 설치'를 허용해야 합니다. 광고는 구글 테스트 광고가 나옵니다."
