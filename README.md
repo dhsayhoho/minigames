@@ -1,9 +1,9 @@
 # 미러 퍼즐
 
-후보 도형 4개 중 2개를 골라 맞닿게 붙여 대칭 모양을 만드는 모바일 두뇌 퍼즐 (데모).
+후보 도형 4개 중 2개를 골라 맞닿게 붙여 대칭 모양을 만드는 모바일 두뇌 퍼즐.
 기획은 [docs/concept.md](docs/concept.md)에 있다.
 
-## 실행
+## 웹에서 실행
 
 ```
 python -m http.server 5180
@@ -11,8 +11,22 @@ python -m http.server 5180
 
 브라우저에서 http://127.0.0.1:5180 을 연다. 잠긴 챕터까지 시험하려면 http://127.0.0.1:5180/?unlock 으로 연다. 휴대폰과 PC가 같은 와이파이라면 `--bind 0.0.0.0`으로 띄우고 PC의 IP 주소로 접속해 폰에서도 해볼 수 있다.
 
+## 안드로이드 앱 (구글 플레이)
+Capacitor로 감싼 안드로이드 프로젝트가 `android/`에 있다. 빌드와 출시 방법은 [docs/google-play.md](docs/google-play.md), 스토어 설명문은 [docs/store-listing.md](docs/store-listing.md).
+
+```
+npm install
+npm run sync   # 웹 파일을 www/로 복사하고 android/에 반영 (코드 고칠 때마다)
+npm run open   # Android Studio로 열기
+```
+
 ## 파일
 - `index.html` 화면 뼈대
 - `src/puzzle.js` 도형 변환, 대칭 판정, 문제 자동 생성 (화면과 무관, node에서도 실행 가능)
-- `src/game.js` 화면, 드래그·자석 붙이기, 판정, 별점, 힌트, 타이머
+- `src/game.js` 화면, 드래그·자석 붙이기, 판정, 별점, 힌트, 타이머, 뒤로가기
+- `src/sound.js` 효과음 (Web Audio로 합성, 소리 파일 없음)
 - `src/style.css` 스타일과 모션
+- `privacy.html` 개인정보처리방침
+- `android/` 안드로이드 앱 프로젝트 (Capacitor)
+- `assets/` 아이콘·시작 화면 원본, 스토어용 이미지와 스크린샷
+- `scripts/build-web.js` 앱에 넣을 웹 파일을 `www/`로 복사

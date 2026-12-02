@@ -801,5 +801,27 @@
     coachUpdate();
   });
 
+  // 앱을 내렸다 돌아오면 그동안 흐른 시간은 빼 준다 (제한 시간이 백그라운드에서 줄지 않게)
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (hiddenAt && st && !st.done && !st.paused) st.startedAt += Date.now() - hiddenAt;
+    hiddenAt = 0;
+  });
+
+  // 안드로이드 뒤로가기 버튼 (앱으로 포장했을 때만)
+  const AppPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+  if (AppPlugin) {
+    AppPlugin.addListener('backButton', () => {
+      if ($('intro').classList.contains('show')) return $('btn-intro-ok').click();
+      if ($('overlay').classList.contains('show')) {
+        $('overlay').classList.remove('show');
+        return $('btn-home').click();
+      }
+      if ($('game').classList.contains('active')) return $('btn-home').click();
+      AppPlugin.exitApp();
+    });
+  }
+
   renderTitle();
 })();
