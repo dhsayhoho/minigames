@@ -98,7 +98,12 @@
   function startLevel(level, attempt, opts) {
     attempt = attempt || 0;
     opts = opts || {};
-    const puzzle = P.generate(level, level * 7919 + attempt * 104729 + 17);
+    // 문제 생성이 실패하면 다음 시드로 몇 번 더 (같은 단계면 늘 같은 순서라 결과도 같다)
+    let puzzle = null;
+    for (let k = 0; k < 6 && !puzzle; k++) {
+      try { puzzle = P.generate(level, level * 7919 + attempt * 104729 + 17); } catch (e) { attempt++; }
+    }
+    if (!puzzle) { toast('문제를 만들지 못했어요. 다시 시도해 주세요'); return; }
     const cfg = puzzle.cfg;
     stopTimer();
     st = {
@@ -295,7 +300,15 @@
     void p.inner.getBoundingClientRect();
     p.inner.style.transition = '';
     p.inner.style.transform = '';
-    if (p.loc === 'board') setTimeout(() => { placeOnBoard(p, 2.5); coachUpdate(); }, 160);
+    if (p.loc === 'board') {
+      const me = st;
+      setTimeout(() => {
+        // 그 사이 끌고 있거나, 판에서 내려갔거나, 단계가 바뀌었으면 건드리지 않는다
+        if (st !== me || st.done || p.gone || p.loc !== 'board' || (drag && drag.p === p)) return;
+        placeOnBoard(p, 2.5);
+        coachUpdate();
+      }, 160);
+    }
   }
 
   // ---------- 터치 / 마우스 ----------
@@ -419,24 +432,12 @@
     if (st.tutorial) store.set('tutorial', true);
     coachUpdate();
     const elapsed = (Date.now() - st.startedAt) / 1000;
-    for (const p of [a, b]) p.path.setAttribute('fill', a.color);
-    for (const p of st.pieces) if (p !== a && p !== b) p.g.classList.add('gone');
-
-    const [x1, y1, x2, y2] = axisEnds(cells, axis);
-    const S = L.S, ox = L.board.x + a.x * S, oy = L.board.y + a.y * S;
-    const line = el('line', { class: 'axis-line', x1: ox + x1 * S, y1: oy + y1 * S, x2: ox + x1 * S, y2: oy + y1 * S }, L.axisLayer);
-    L.pieceLayer.parentNode.appendChild(L.axisLayer);
-    const t0 = performance.now();
-    const grow = (now) => {
-      const k = Math.min(1, (now - t0) / 500);
-      line.setAttribute('x2', ox + (x1 + (x2 - x1) * k) * S);
-      line.setAttribute('y2', oy + (y1 + (y2 - y1) * k) * S);
-      if (k < 1) requestAnimationFrame(grow);
-    };
-    requestAnimationFrame(grow);
+    st.win = { a, b, cells, axis };
+    applyWin(true);
     if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) { /* 무시 */ } }
 
-    const target = st.cfg.time || 60;
+    // 제한 시간이 있으면 시간 안에 깨는 건 기본이라, 절반 안에 깨야 시간 별을 준다
+    const target = st.cfg.time ? st.cfg.time / 2 : 60;
     const stars = [st.wrong === 0, elapsed <= target, !st.hintUsed];
     const count = stars.filter(Boolean).length;
     const best = store.get('stars', {});
@@ -448,6 +449,28 @@
     const notes = [st.wrong === 0 ? '첫 시도' : '오답 ' + st.wrong + '번',
       Math.round(elapsed) + '초', st.hintUsed ? '힌트 사용' : '힌트 없음'];
     setTimeout(() => showResult({ cells, axis, color: a.color, title: '대칭 완성', stars, detail: notes.join(' · '), next: true }), 1100);
+  }
+
+  // 완성 모습(두 조각 같은 색, 나머지 숨김, 대칭축)을 그린다. 화면 크기가 바뀌어 다시 그릴 때도 쓴다
+  function applyWin(animate) {
+    const { a, b, cells, axis } = st.win;
+    for (const p of [a, b]) p.path.setAttribute('fill', a.color);
+    for (const p of st.pieces) if (p !== a && p !== b) p.g.classList.add('gone');
+    const [x1, y1, x2, y2] = axisEnds(cells, axis);
+    const S = L.S, ox = L.board.x + a.x * S, oy = L.board.y + a.y * S;
+    const line = el('line', { class: 'axis-line', x1: ox + x1 * S, y1: oy + y1 * S, x2: ox + x2 * S, y2: oy + y2 * S }, L.axisLayer);
+    L.pieceLayer.parentNode.appendChild(L.axisLayer);
+    if (!animate) return;
+    line.setAttribute('x2', ox + x1 * S);
+    line.setAttribute('y2', oy + y1 * S);
+    const t0 = performance.now();
+    const grow = (now) => {
+      const k = Math.min(1, (now - t0) / 500);
+      line.setAttribute('x2', ox + (x1 + (x2 - x1) * k) * S);
+      line.setAttribute('y2', oy + (y1 + (y2 - y1) * k) * S);
+      if (k < 1 && line.isConnected) requestAnimationFrame(grow);
+    };
+    requestAnimationFrame(grow);
   }
 
   function showResult(o) {
@@ -740,10 +763,17 @@
   window.addEventListener('resize', () => {
     if (!st || !$('game').classList.contains('active')) return;
     layout();
+    // 판이 작아졌으면 판 위 조각을 안쪽으로 (맞닿은 두 조각은 같이 옮기고, 그래도 넘치면 하나씩)
+    const on = boardPieces();
+    if (on.length) {
+      keepInside(on[0], true);
+      for (const q of on) keepInside(q, false);
+    }
     const sel = st.selected;
     buildStage();
     if (sel) select(sel);
     for (const p of st.pieces) if (p.gone) p.g.classList.add('gone');
+    if (st.win) applyWin(false);
     coachUpdate();
   });
 

@@ -237,6 +237,9 @@
     if (chapter === 1 && step < 5) cfg.min = 6, cfg.max = 8;
     if (boss) { cfg.min += 2; cfg.max += 2; cfg.wrong = 'near'; if (cfg.time) cfg.time = 45; }
     if (extra) { cfg.n = Math.min(8, 6 + extra); cfg.min += extra * 2; cfg.max += extra * 2; }
+    // 판(n×n)이 커지지 않으니 조각 크기도 상한을 둔다. 없으면 600단계쯤부터 문제를 만들 수 없다
+    const cap = Math.floor(cfg.n * cfg.n * 0.7);
+    if (cfg.max > cap) { cfg.max = cap; cfg.min = Math.min(cfg.min, cap - 4); }
     cfg.allowCongruent = chapter === 1 && step < 5;
     return cfg;
   }
