@@ -173,8 +173,10 @@
     const board = { x: 10, y: 4, w: W - 20, h: H - trayH - 14 };
     const n = st.cfg.n;
     const S = Math.floor(Math.min(board.w / (n * 2 + 1.5), board.h / (n * 2 + 0.5), 42));
+    // 아래 칸: 조각 수만큼만, 4칸일 때와 같은 크기로 가운데 정렬
     const gap = 6, slotW = (W - 20 - gap * 3) / 4, slotH = trayH - 12;
-    const slots = [0, 1, 2, 3].map((i) => ({ x: 10 + i * (slotW + gap), y: H - trayH + 2, w: slotW, h: slotH }));
+    const count = st.pieces.length, left = (W - (count * slotW + (count - 1) * gap)) / 2;
+    const slots = st.pieces.map((_, i) => ({ x: left + i * (slotW + gap), y: H - trayH + 2, w: slotW, h: slotH }));
     L = { W, H, board, S, slots, trayTop: H - trayH - 4 };
     stage.setAttribute('viewBox', `0 0 ${W} ${H}`);
   }
@@ -592,14 +594,16 @@
   }
 
   // ---------- 힌트 ----------
-  const hints = () => store.get('hints', 3);
+  const hints = () => store.get('hints', 2); // 처음엔 2개
+  const noWrongPieces = () => st && st.pieces.every((p) => p.answer); // 입문 챕터: 가짜 조각이 없음
   function updateHint() {
     $('hint-count').textContent = hints() > 0 ? hints() : '+';
-    $('btn-hint').disabled = st && st.cfg.boss;
+    $('btn-hint').disabled = !!(st && (st.cfg.boss || noWrongPieces()));
   }
   function useHint() {
     if (!st || st.done) return;
     if (st.cfg.boss) return toast('보스 문제는 힌트를 쓸 수 없어요');
+    if (noWrongPieces()) return toast('이 단계는 힌트가 필요 없어요');
     const wrong = st.pieces.filter((p) => !p.answer && !p.gone);
     if (!wrong.length) return toast('남은 오답 조각이 없어요');
     if (hints() <= 0) return offerAdHint();
@@ -760,11 +764,11 @@
   // ---------- 새 기술 안내 카드 ----------
   const INTROS = {
     basics: { tag: '게임 방법', title: '두 조각으로 대칭 만들기', art: 'basics',
-      text: '조각 4개 중 2개를 골라 맞닿게 붙여요. 접었을 때 딱 겹치는 모양(대칭)이 되면 정답이에요.' },
+      text: '두 조각을 맞닿게 붙여요. 접었을 때 딱 겹치는 모양(대칭)이 되면 정답이에요.' },
     2: { tag: '챕터 2 · 새 기술', title: '회전', art: 'rotate',
-      text: '조각을 눌러 고르고 회전 버튼을 눌러요. 조각을 두 번 톡톡 눌러도 돌아가요. 가로로 접는 대칭도 나와요.' },
+      text: '이제 가짜 조각이 하나 섞여요. 조각을 눌러 고르고 회전 버튼을 눌러요. 두 번 톡톡 눌러도 돌아가요. 가로로 접는 대칭도 나와요.' },
     3: { tag: '챕터 3 · 새 기술', title: '뒤집기', art: 'flip',
-      text: '조각을 눌러 고르고 뒤집기 버튼을 누르면 왼쪽과 오른쪽이 바뀌어요.' },
+      text: '가짜 조각이 둘로 늘어요. 조각을 눌러 고르고 뒤집기 버튼을 누르면 왼쪽과 오른쪽이 바뀌어요.' },
     4: { tag: '챕터 4 · 새 규칙', title: '대각선 대칭', art: 'diag',
       text: '비스듬하게 접는 대칭도 정답이에요. 이제 조각 색이 모두 같아서 모양만 보고 골라야 해요.' },
     5: { tag: '챕터 5 · 새 규칙', title: '제한 시간', art: 'time',

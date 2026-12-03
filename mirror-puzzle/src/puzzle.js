@@ -234,6 +234,8 @@
       5: { n: 6, min: 14, max: 18, axes: ['v', 'h', 'd', 'a'], rotate: true, flip: true, wrong: 'near', sameColor: true, time: 60 },
     }[chapter];
     const cfg = Object.assign({ level, chapter, step, boss }, base);
+    // 조각 수: 입문은 정답 2개만, 회전 챕터는 가짜 1개, 그 뒤로는 가짜 2개
+    cfg.pieces = chapter === 1 ? 2 : chapter === 2 ? 3 : 4;
     if (chapter === 1 && step < 5) cfg.min = 6, cfg.max = 9;
     if (boss) { cfg.min += 2; cfg.max += 2; cfg.wrong = 'near'; if (cfg.time) cfg.time = 45; }
     if (extra) { cfg.n = Math.min(8, 6 + extra); cfg.min += extra * 2; cfg.max += extra * 2; }
@@ -259,15 +261,15 @@
       const parts = cutInTwo(rand, full, cfg.allowCongruent);
       if (!parts) continue;
       const [a, b] = parts;
-      const wrongs = [];
-      for (let k = 0; k < 2; k++) {
-        const src = k === 0 ? a : b;
+      const wrongs = [], need = cfg.pieces - 2;
+      for (let k = 0; k < need; k++) {
+        const src = (k === 0) === (rand() < 0.5) ? a : b; // 가짜를 어느 정답 조각을 닮게 만들지
         const d = cfg.wrong === 'far'
           ? randomPiece(rand, cfg.n, src.length + (rand() < 0.5 ? 0 : 1))
           : mutate(rand, src, cfg.wrong === 'near' ? 1 : 2);
         if (d) wrongs.push(d);
       }
-      if (wrongs.length < 2) continue;
+      if (wrongs.length < need) continue;
       const shuffleOrient = (cells) => {
         let c = cells;
         if (cfg.flip && rand() < 0.5) c = flip(c);
@@ -277,8 +279,8 @@
       const all = [a, b, ...wrongs].map(shuffleOrient);
       const mode = cfg.flip ? 'flip' : cfg.rotate ? 'rotate' : 'none';
       let ok = true;
-      for (let i = 0; i < 4 && ok; i++) {
-        for (let j = i + 1; j < 4 && ok; j++) {
+      for (let i = 0; i < all.length && ok; i++) {
+        for (let j = i + 1; j < all.length && ok; j++) {
           if (i === 0 && j === 1) continue;
           if (congruent(all[i], all[j]) || canFormSymmetric(all[i], all[j], mode)) ok = false;
         }
