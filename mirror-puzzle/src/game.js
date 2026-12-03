@@ -467,7 +467,8 @@
     best[st.level] = Math.max(best[st.level] || 0, count);
     store.set('stars', best);
     store.set('level', Math.max(store.get('level', 1), st.level + 1));
-    if (count === 3) store.set('hints', Math.min(MAX_HINTS, hints() + 1));
+    // 별 3개 보상 힌트는 힌트를 쓸 수 있는 챕터 2부터 준다 (챕터 1은 가짜 조각이 없어 힌트가 필요 없음)
+    if (count === 3 && st.cfg.chapter >= 2) store.set('hints', Math.min(MAX_HINTS, hints() + 1));
 
     const notes = [st.wrong === 0 ? '첫 시도' : '오답 ' + st.wrong + '번',
       Math.round(elapsed) + '초', st.hintUsed ? '힌트 사용' : '힌트 없음'];
