@@ -597,8 +597,9 @@
   // ---------- 힌트 ----------
   const hints = () => store.get('hints', 2); // 처음엔 2개
   const noWrongPieces = () => st && st.pieces.every((p) => p.answer); // 입문 챕터: 가짜 조각이 없음
+  const adsAvailable = () => !!(window.Ads && window.Ads.available());
   function updateHint() {
-    $('hint-count').textContent = hints() > 0 ? hints() : '+';
+    $('hint-count').textContent = hints() > 0 ? hints() : (adsAvailable() ? '+' : '0');
     $('btn-hint').disabled = !!(st && (st.cfg.boss || noWrongPieces()));
   }
   function useHint() {
@@ -607,7 +608,7 @@
     if (noWrongPieces()) return toast('이 단계는 힌트가 필요 없어요');
     const wrong = st.pieces.filter((p) => !p.answer && !p.gone);
     if (!wrong.length) return toast('남은 오답 조각이 없어요');
-    if (hints() <= 0) return offerAdHint();
+    if (hints() <= 0) return adsAvailable() ? offerAdHint() : toast('힌트가 없어요. 별 3개로 깨면 하나씩 생겨요', 2200);
     const p = wrong[0];
     p.gone = true;
     p.g.classList.add('gone');

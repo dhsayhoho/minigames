@@ -5,6 +5,8 @@
   "description": "미러 퍼즐: 두 조각을 맞붙여 대칭 모양을 만드는 모바일 퍼즐",
   "scripts": {
     "build": "node scripts/build-web.js",
+    "build:web": "node scripts/build-web.js web",
+    "publish:web": "node scripts/build-web.js web ../../dhsayhoho.github.io/mirror-puzzle",
     "sync": "npm run build && npx cap sync android",
     "open": "npx cap open android",
     "icons": "npx capacitor-assets generate --android --iconBackgroundColor \"#FFFFFF\" --splashBackgroundColor \"#F6F2EA\""

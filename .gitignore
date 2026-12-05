@@ -1,5 +1,6 @@
 node_modules/
 www/
+dist-web/
 .DS_Store
 # 서명 키는 절대 저장소에 올리지 않는다
 *.jks

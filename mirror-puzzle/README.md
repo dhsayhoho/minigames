@@ -5,7 +5,14 @@
 후보 도형 4개 중 2개를 골라 맞닿게 붙여 대칭 모양을 만드는 모바일 두뇌 퍼즐.
 기획은 [docs/concept.md](docs/concept.md)에 있다.
 
-## 웹에서 실행
+## 웹 버전 (광고 없음, 홈 화면 설치 가능)
+- 주소: https://dhsayhoho.github.io/mirror-puzzle/
+- 폰 브라우저에서 열고 타이틀의 **📲 홈 화면에 추가**(아이폰은 Safari 공유 → 홈 화면에 추가)를 누르면 앱처럼 설치된다. 한 번 열면 인터넷 없이도 된다.
+- 배포: 이 폴더에서 `npm run publish:web` → 옆에 받아 둔 `dhsayhoho.github.io` 저장소의 `mirror-puzzle/`에 복사된다 → 그 저장소를 커밋·푸시하면 몇 분 뒤 반영.
+- 웹 전용 파일은 `web/`(PWA 설정, 서비스 워커, 아이콘). 게임 코드(`index.html`, `src/`)는 앱과 같이 쓴다.
+- 웹에서는 광고가 없다. 주소 끝에 `?testads`를 붙이면 시험용 가짜 광고로 광고 흐름만 볼 수 있다.
+
+## 웹에서 실행 (개발용)
 이 폴더(`mirror-puzzle`)에서:
 
 ```
@@ -37,4 +44,5 @@ npm run open   # Android Studio로 열기
 - 개인정보처리방침은 개발자 홈페이지 저장소에 있다: https://dhsayhoho.github.io/mirror-puzzle/privacy.html
 - `android/` 안드로이드 앱 프로젝트 (Capacitor)
 - `assets/` 아이콘·시작 화면 원본, 스토어용 이미지와 스크린샷
-- `scripts/build-web.js` 앱에 넣을 웹 파일을 `www/`로 복사
+- `scripts/build-web.js` 앱용(`www/`)·웹용(`dist-web/`) 빌드, 웹 배포
+- `web/` 웹 전용 파일 (PWA manifest, 서비스 워커, 설치 버튼, 아이콘)

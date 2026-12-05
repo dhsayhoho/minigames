@@ -19,6 +19,8 @@
   const cap = root.Capacitor;
   const AdMob = cap && cap.Plugins && cap.Plugins.AdMob;
   const isNative = !!(AdMob && cap.isNativePlatform && cap.isNativePlatform());
+  // 웹은 광고 없음. 주소 끝에 ?testads 를 붙이면 시험용 가짜 광고로 흐름만 확인할 수 있다
+  const fakeAds = !isNative && /[?&]testads\b/.test(root.location ? root.location.search : '');
 
   let ready = null;      // 초기화 (동의 확인 포함) 약속
   let loaded = false;    // 광고 하나가 미리 받아져 있는지
@@ -115,7 +117,7 @@
     if (showing) return false;
     showing = true;
     try {
-      if (!isNative) return await showFake();
+      if (!isNative) return fakeAds ? await showFake() : null;
       if (!loaded) await preload();
       if (!loaded) return null; // 광고를 못 받음 (오프라인 등)
       return await showNative();
@@ -141,6 +143,7 @@
   root.Ads = {
     showRewarded, preload, showPrivacyOptions,
     isNative: () => isNative,
+    available: () => isNative || fakeAds,
     privacyOptionsRequired: () => privacyRequired,
   };
 })(window);

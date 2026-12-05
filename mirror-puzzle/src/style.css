@@ -132,3 +132,9 @@ button.primary.ad { background: var(--accent); }
 .fake-ad-body { margin: 0; color: var(--ink-2); font-size: 14px; }
 .fake-ad-count { margin: 0; font-size: 28px; font-weight: 700; min-height: 34px; }
 .fake-ad-card button.primary:disabled { opacity: 0.35; }
+
+/* 홈 화면에 추가 안내 (웹 전용 pwa.js) */
+.install-help { position: fixed; inset: 0; z-index: 60; background: rgba(44,44,42,0.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.install-help-card { background: var(--paper); border-radius: 20px; padding: 22px 20px 16px; width: 100%; max-width: 320px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.install-help-title { margin: 0; font-size: 18px; font-weight: 700; }
+.install-help-text { margin: 0 0 6px; color: var(--ink-2); font-size: 14px; line-height: 1.5; word-break: keep-all; }

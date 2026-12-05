@@ -6,7 +6,7 @@
 
 | 게임 | 소개 | 상태 |
 |---|---|---|
-| [미러 퍼즐](mirror-puzzle/) | 두 조각을 맞붙여 대칭 모양을 만드는 두뇌 퍼즐 | 구글 플레이 출시 준비 중 |
+| [미러 퍼즐](mirror-puzzle/) | 두 조각을 맞붙여 대칭 모양을 만드는 두뇌 퍼즐 | [웹 공개](https://dhsayhoho.github.io/mirror-puzzle/) · 구글 플레이 출시 준비 중 |
 
 ## 새 게임을 추가할 때
 - 최상위에 게임 폴더를 하나 만든다 (예: `color-sort/`). 영어 소문자와 하이픈으로.
@@ -23,3 +23,4 @@
 게임 코드 저장소(이 저장소)는 웹 페이지로 공개하지 않는다. 스토어에 필요한 웹 주소는 모두 개발자 홈페이지 저장소 `dhsayhoho.github.io`에 둔다.
 - 홈페이지: https://dhsayhoho.github.io
 - 게임별 개인정보처리방침: `https://dhsayhoho.github.io/<게임>/privacy.html`
+- 게임별 웹 버전: `https://dhsayhoho.github.io/<게임>/` (게임 폴더에서 `npm run publish:web`으로 복사)
