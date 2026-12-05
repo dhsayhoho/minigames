@@ -145,3 +145,6 @@ body.kbd .kbd-help { display: block; margin: 0; padding: 0 12px calc(8px + env(s
 body.kbd .kbd-help b { color: var(--ink); font-weight: 600; }
 body.kbd .kbd-only { display: block; }
 body.kbd .slot-num { display: inline; fill: #B4AE9F; font-size: 12px; font-weight: 700; }
+
+/* 시험용(?unlock)이 아니면 챕터 버튼 자리를 접는다 */
+.chapters:empty { display: none; }

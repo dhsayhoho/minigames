@@ -93,18 +93,18 @@
     const lv = store.get('level', 1);
     $('btn-start').textContent = lv > 1 ? '이어서 하기' : '시작하기';
     $('continue-label').textContent = lv > 1 ? levelName(lv) + ' 단계부터' : '';
+    // 진행은 '이어서 하기'로만 한다 (이전 단계는 다시 못 푼다).
+    // 주소 끝에 ?unlock 을 붙일 때만 시험용으로 챕터 버튼이 나온다
     const box = $('chapters');
     box.innerHTML = '';
-    // 주소 끝에 ?unlock 을 붙이면 시험용으로 모든 챕터가 열린다
-    const unlockAll = /[?&]unlock\b/.test(location.search);
-    ['1 입문', '2 회전', '3 뒤집기', '4 대각선', '5 마스터', '무한'].forEach((name, i) => {
-      const b = document.createElement('button');
-      const open = unlockAll || lv >= i * 20 + 1;
-      b.textContent = open ? name : '🔒 ' + name;
-      b.disabled = !open;
-      b.onclick = () => startLevel(i * 20 + 1);
-      box.appendChild(b);
-    });
+    if (/[?&]unlock\b/.test(location.search)) {
+      ['1 입문', '2 회전', '3 뒤집기', '4 대각선', '5 마스터', '무한'].forEach((name, i) => {
+        const b = document.createElement('button');
+        b.textContent = '(시험) ' + name;
+        b.onclick = () => startLevel(i * 20 + 1);
+        box.appendChild(b);
+      });
+    }
     show('title');
   }
 
@@ -854,7 +854,7 @@
 
   $('btn-start').onclick = () => startLevel(store.get('level', 1));
   $('btn-home').onclick = () => { stopTimer(); renderTitle(); coachUpdate(); };
-  $('btn-howto').onclick = () => startLevel(1, 0, { tutorial: true });
+  $('btn-howto').onclick = () => showIntro('basics', () => {}); // 설명 카드만 (1단계를 다시 플레이하지 않음)
   $('btn-rotate').onclick = () => (st.selected ? transformPiece(st.selected, 'rotate') : toast('먼저 조각을 눌러 선택하세요'));
   $('btn-flip').onclick = () => (st.selected ? transformPiece(st.selected, 'flip') : toast('먼저 조각을 눌러 선택하세요'));
   $('btn-reset').onclick = resetPieces;
