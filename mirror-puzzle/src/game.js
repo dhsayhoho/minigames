@@ -187,8 +187,11 @@
     const bg = el('g', {}, stage);
     el('rect', { class: 'board-bg', x: board.x, y: board.y, width: board.w, height: board.h, rx: 16 }, bg);
     L.label = el('text', { class: 'board-label', x: board.x + board.w / 2, y: board.y + board.h / 2 }, bg);
-    L.label.textContent = '여기로 두 조각을 끌어와 붙이세요';
-    for (const s of slots) el('rect', { class: 'slot', x: s.x, y: s.y, width: s.w, height: s.h, rx: 12 }, bg);
+    L.label.textContent = document.body.classList.contains('kbd') ? '숫자 키(1~' + st.pieces.length + ')로 조각을 올리세요' : '여기로 두 조각을 끌어와 붙이세요';
+    slots.forEach((s, i) => {
+      el('rect', { class: 'slot', x: s.x, y: s.y, width: s.w, height: s.h, rx: 12 }, bg);
+      el('text', { class: 'slot-num', x: s.x + 9, y: s.y + 17 }, bg).textContent = i + 1; // 키보드 모드에서만 보임
+    });
     L.axisLayer = el('g', {}, stage);
     L.pieceLayer = el('g', {}, stage);
     for (const p of st.pieces) {
@@ -898,6 +901,97 @@
       AppPlugin.exitApp();
     });
   }
+
+  // ---------- 키보드 조작 (PC, 터치 없는 기기) ----------
+  // 마우스처럼 정밀한 포인터가 주 입력인 기기면 처음부터 안내를 보이고,
+  // 터치 기기라도 키를 누르면(블루투스 키보드 등) 그때부터 켠다.
+  const kbdOn = () => {
+    if (document.body.classList.contains('kbd')) return;
+    document.body.classList.add('kbd');
+    window.dispatchEvent(new Event('resize')); // 안내 줄만큼 판 크기가 바뀌니 다시 배치
+  };
+  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) kbdOn();
+
+  function boardSpotFor(p) {
+    const cols = L.board.w / L.S, rows = L.board.h / L.S, sz = P.size(p.cells);
+    const other = boardPieces(p)[0];
+    if (!other) return { x: Math.round(cols / 2 - sz.w), y: Math.round((rows - sz.h) / 2) };
+    return { x: other.x + P.size(other.cells).w, y: other.y }; // 옆에 두면 placeOnBoard 가 닿는 자리로 붙인다
+  }
+
+  function kbdPick(n) {
+    const p = st.pieces.find((q) => q.slot === n && !q.gone);
+    if (!p) return;
+    if (p.loc === 'board') { select(p); sfx('select'); return; }
+    if (boardPieces().length >= 2) { select(p); return toast('조립판에는 두 조각만 올릴 수 있어요'); }
+    const spot = boardSpotFor(p);
+    p.loc = 'board';
+    p.x = spot.x; p.y = spot.y;
+    L.pieceLayer.appendChild(p.wrap);
+    select(p);
+    placeOnBoard(p, 4);
+    updateLabel();
+    coachUpdate();
+  }
+
+  function kbdMove(dx, dy) {
+    const p = st.selected;
+    if (!p || p.gone) return;
+    if (p.loc !== 'board') return toast('먼저 숫자 키로 조각을 판에 올리세요');
+    p.x += dx; p.y += dy;
+    const other = boardPieces(p)[0];
+    if (other) { p.x = other.x + Math.round(p.x - other.x); p.y = other.y + Math.round(p.y - other.y); } // 칸 단위로 맞춤
+    keepInside(p, false);
+    animateTo(p, targetFor(p), 90);
+    coachUpdate();
+  }
+
+  function kbdCycle(back) {
+    const list = st.pieces.filter((q) => !q.gone);
+    if (!list.length) return;
+    const i = list.indexOf(st.selected);
+    select(list[(i + (back ? -1 : 1) + list.length) % list.length]);
+    sfx('select');
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    kbdOn();
+    const shown = (id) => $(id).classList.contains('show');
+    if (document.querySelector('.fake-ad, .install-help')) return;
+    if (shown('intro')) { if (k === 'Enter' || k === ' ' || k === 'Escape') { e.preventDefault(); $('btn-intro-ok').click(); } return; }
+    if (shown('adoffer')) {
+      if (k === 'Enter') { e.preventDefault(); $('btn-ad-hint').click(); }
+      if (k === 'Escape') { e.preventDefault(); closeAdOffer(); }
+      return;
+    }
+    if (shown('overlay')) {
+      if (k === 'Enter') { e.preventDefault(); $('btn-next').click(); }
+      if (k === 'Escape') { e.preventDefault(); $('overlay').classList.remove('show'); $('btn-home').click(); }
+      return;
+    }
+    if ($('title').classList.contains('active')) {
+      if (k === 'Enter') { e.preventDefault(); $('btn-start').click(); }
+      return;
+    }
+    if (!st || !$('game').classList.contains('active') || st.done || st.paused) return;
+    const map = {
+      ArrowLeft: () => kbdMove(-1, 0), ArrowRight: () => kbdMove(1, 0), ArrowUp: () => kbdMove(0, -1), ArrowDown: () => kbdMove(0, 1),
+      Tab: () => kbdCycle(e.shiftKey),
+      r: () => (st.selected ? transformPiece(st.selected, 'rotate') : toast('먼저 조각을 고르세요')),
+      f: () => (st.selected ? transformPiece(st.selected, 'flip') : toast('먼저 조각을 고르세요')),
+      Backspace: () => { if (st.selected && st.selected.loc === 'board') { toTray(st.selected); updateLabel(); coachUpdate(); } },
+      Enter: () => check(),
+      h: () => useHint(),
+      Escape: () => $('btn-home').click(),
+    };
+    map.Delete = map.Backspace;
+    map.R = map.r; map.F = map.f; map.H = map.h;
+    map['ㄱ'] = map.r; map['ㄹ'] = map.f; map['ㅗ'] = map.h; // 한글 자판 상태에서도 R F H
+    if (/^[1-4]$/.test(k)) { e.preventDefault(); return kbdPick(+k - 1); }
+    if (map[k]) { e.preventDefault(); map[k](); }
+  });
 
   renderTitle();
 })();

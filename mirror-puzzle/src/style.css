@@ -138,3 +138,10 @@ button.primary.ad { background: var(--accent); }
 .install-help-card { background: var(--paper); border-radius: 20px; padding: 22px 20px 16px; width: 100%; max-width: 320px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
 .install-help-title { margin: 0; font-size: 18px; font-weight: 700; }
 .install-help-text { margin: 0 0 6px; color: var(--ink-2); font-size: 14px; line-height: 1.5; word-break: keep-all; }
+
+/* 키보드 조작 안내: PC(또는 키를 누른 뒤)에만 보인다 */
+.kbd-help, .kbd-only, .slot-num { display: none; }
+body.kbd .kbd-help { display: block; margin: 0; padding: 0 12px calc(8px + env(safe-area-inset-bottom)); color: var(--ink-2); font-size: 11.5px; line-height: 1.5; text-align: center; word-break: keep-all; }
+body.kbd .kbd-help b { color: var(--ink); font-weight: 600; }
+body.kbd .kbd-only { display: block; }
+body.kbd .slot-num { display: inline; fill: #B4AE9F; font-size: 12px; font-weight: 700; }
