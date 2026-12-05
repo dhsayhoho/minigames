@@ -152,3 +152,6 @@ body.kbd .slot-num { display: inline; fill: #B4AE9F; font-size: 12px; font-weigh
 /* 게임 방법: 챕터별 연습 고르기 */
 .howto-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .howto-list button { border: 1px solid #CFC8B8; border-radius: 12px; padding: 11px 14px; font-size: 15px; background: #FBF9F4; }
+
+/* 저작권 표시 (타이틀 맨 아래) */
+.copyright { position: absolute; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 11px; color: #B4AE9F; }

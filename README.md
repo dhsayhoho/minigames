@@ -24,3 +24,6 @@
 - 홈페이지: https://dhsayhoho.github.io
 - 게임별 개인정보처리방침: `https://dhsayhoho.github.io/<게임>/privacy.html`
 - 게임별 웹 버전: `https://dhsayhoho.github.io/<게임>/` (게임 폴더에서 `npm run publish:web`으로 복사)
+
+## 저작권
+© 2026 dhsayhoho. All rights reserved. 저장소가 공개되어 있어도 이용 허락은 아니다. 자세한 내용은 [LICENSE](LICENSE).
