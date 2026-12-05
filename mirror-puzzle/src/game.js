@@ -9,6 +9,7 @@
   const MAX_HINTS = 9;
 
   const $ = (id) => document.getElementById(id);
+  const PRACTICE_NAMES = { 1: '입문', 2: '회전', 3: '뒤집기', 4: '대각선', 5: '제한 시간' };
   const sfx = (name, arg, delay) => { if (window.Sound) window.Sound.play(name, arg, delay); };
   const stage = $('stage');
 
@@ -113,8 +114,9 @@
     attempt = attempt || 0;
     opts = opts || {};
     // 같은 단계는 늘 같은 문제, 같은 챕터 안에서는 완성 모양이 겹치지 않는다 (puzzle.js)
+    // opts.practice: 게임 방법 연습 문제 (진행·별·힌트에 영향 없음)
     let res = null;
-    try { res = P.puzzleFor(level, attempt); } catch (e) { res = null; }
+    try { res = opts.practice ? { puzzle: P.practicePuzzle(opts.practice), attempt: 0 } : P.puzzleFor(level, attempt); } catch (e) { res = null; }
     if (!res) { toast('문제를 만들지 못했어요. 다시 시도해 주세요'); return; }
     const puzzle = res.puzzle;
     attempt = res.attempt;
@@ -128,9 +130,10 @@
       })),
       selected: null, wrong: 0, hintUsed: false, done: false,
       startedAt: Date.now(), timeLeft: cfg.time, paused: false,
-      tutorial: level === 1 && (opts.tutorial || !store.get('tutorial', false)),
+      tutorial: !!opts.practice || (level === 1 && (opts.tutorial || !store.get('tutorial', false))),
+      practice: opts.practice || 0,
     };
-    $('level-label').textContent = levelName(level) + (cfg.boss ? ' 보스' : '');
+    $('level-label').textContent = st.practice ? '연습 · ' + PRACTICE_NAMES[st.practice] : levelName(level) + (cfg.boss ? ' 보스' : '');
     $('btn-rotate').disabled = !cfg.rotate;
     $('btn-flip').disabled = !cfg.flip;
     updateHint();
@@ -146,7 +149,7 @@
       const me = st;
       if (cfg.boss) setTimeout(() => { if (st === me) toast('보스 문제! 힌트를 쓸 수 없어요', 2200); }, 300);
     };
-    const intro = introFor(level, st.tutorial);
+    const intro = st.practice ? (st.practice === 1 ? 'basics' : st.practice) : introFor(level, st.tutorial);
     if (intro) {
       st.paused = true;
       stopTimer();
@@ -462,6 +465,12 @@
     sfx('win');
     if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) { /* 무시 */ } }
 
+    // 연습 문제는 진행·별·힌트를 건드리지 않는다
+    if (st.practice) {
+      setTimeout(() => showResult({ cells, axis, color: a.color, title: '연습 완료!', detail: '이제 실제 단계에서 해 봐요', home: true }), 1100);
+      return;
+    }
+
     // 제한 시간이 있으면 시간 안에 깨는 건 기본이라, 절반 안에 깨야 시간 별을 준다
     const target = st.cfg.time ? st.cfg.time / 2 : 60;
     const stars = [st.wrong === 0, elapsed <= target, !st.hintUsed];
@@ -524,8 +533,12 @@
     });
     starBox.style.display = o.stars ? '' : 'none';
     $('result-detail').textContent = o.detail;
-    $('btn-next').textContent = o.next ? '다음 단계' : '다시 도전';
-    $('btn-next').onclick = () => (o.next ? startLevel(st.level + 1) : startLevel(st.level, st.attempt));
+    $('btn-next').textContent = o.home ? '처음으로' : o.next ? '다음 단계' : '다시 도전';
+    $('btn-next').onclick = () => {
+      if (o.home) { $('overlay').classList.remove('show'); return renderTitle(); }
+      if (st.practice) return startPractice(st.practice);
+      return o.next ? startLevel(st.level + 1) : startLevel(st.level, st.attempt);
+    };
     $('overlay').classList.add('show');
   }
 
@@ -603,7 +616,7 @@
   const adsAvailable = () => !!(window.Ads && window.Ads.available());
   function updateHint() {
     $('hint-count').textContent = hints() > 0 ? hints() : (adsAvailable() ? '+' : '0');
-    $('btn-hint').disabled = !!(st && (st.cfg.boss || noWrongPieces()));
+    $('btn-hint').disabled = !!(st && (st.cfg.boss || st.practice || noWrongPieces()));
   }
   function useHint() {
     if (!st || st.done) return;
@@ -719,6 +732,7 @@
     if (on.length === 1) {
       const b = on[0], p = ans.find((q) => q !== b);
       const spot = answerSpot(p, b);
+      if (!spot) return coachTurn(p, b);
       return coachSet('짝이 되는 조각을 옆에 붙여요. 자석처럼 붙어요',
         () => pieceCenter(p), () => (spot ? boardPoint(spot.x, spot.y, p.cells) : pieceCenter(b)));
     }
@@ -731,8 +745,18 @@
       return coachSet('접으면 딱 겹치는 모양이 됐어요! 정답을 눌러요');
     }
     const spot = answerSpot(b, a);
+    if (!spot) return coachTurn(b, a);
     return coachSet(r && r.touching ? '붙은 자리를 바꿔 봐요. 똑같아지는 자리가 있어요' : '두 조각을 맞닿게 붙여요',
       () => pieceCenter(b), () => (spot ? boardPoint(spot.x, spot.y, b.cells) : pieceCenter(a)));
+  }
+
+  // 지금 방향으로는 짝이 안 맞을 때: 돌리면 되는지, 뒤집어야 하는지 알려 준다
+  function coachTurn(p, other) {
+    const byRotate = P.canFormSymmetric(other.cells, p.cells, 'rotate');
+    const text = st.selected === p
+      ? (byRotate ? '회전(⟳)을 눌러 모양을 맞춰요. 두 번 톡톡 눌러도 돌아가요' : '뒤집기(⇋)를 눌러 봐요. 왼쪽과 오른쪽이 바뀌어요')
+      : (byRotate ? '이 조각을 눌러 고른 뒤 돌려서 맞춰요' : '이 조각을 눌러 고른 뒤 뒤집어서 맞춰요');
+    return coachSet(text, () => pieceCenter(p), () => pieceCenter(p));
   }
 
   function coachSet(text, from, to) {
@@ -854,7 +878,27 @@
 
   $('btn-start').onclick = () => startLevel(store.get('level', 1));
   $('btn-home').onclick = () => { stopTimer(); renderTitle(); coachUpdate(); };
-  $('btn-howto').onclick = () => showIntro('basics', () => {}); // 설명 카드만 (1단계를 다시 플레이하지 않음)
+  // ---------- 게임 방법: 챕터마다 쉬운 연습 문제 하나 ----------
+  const reachedChapter = () => Math.min(5, Math.ceil(store.get('level', 1) / 20));
+  function startPractice(ch) {
+    $('howto').classList.remove('show');
+    $('overlay').classList.remove('show');
+    startLevel(0, 0, { practice: ch });
+  }
+  $('btn-howto').onclick = () => {
+    const top = reachedChapter();
+    if (top <= 1) return startPractice(1);
+    const list = $('howto-list');
+    list.innerHTML = '';
+    for (let ch = 1; ch <= top; ch++) {
+      const b = document.createElement('button');
+      b.textContent = ch + ' ' + PRACTICE_NAMES[ch];
+      b.onclick = () => startPractice(ch);
+      list.appendChild(b);
+    }
+    $('howto').classList.add('show');
+  };
+  $('btn-howto-close').onclick = () => $('howto').classList.remove('show');
   $('btn-rotate').onclick = () => (st.selected ? transformPiece(st.selected, 'rotate') : toast('먼저 조각을 눌러 선택하세요'));
   $('btn-flip').onclick = () => (st.selected ? transformPiece(st.selected, 'flip') : toast('먼저 조각을 눌러 선택하세요'));
   $('btn-reset').onclick = resetPieces;
@@ -892,6 +936,7 @@
     AppPlugin.addListener('backButton', () => {
       if ($('intro').classList.contains('show')) return $('btn-intro-ok').click();
       if ($('adoffer').classList.contains('show')) return closeAdOffer();
+      if ($('howto').classList.contains('show')) return $('howto').classList.remove('show');
       if (document.querySelector('.fake-ad')) return;
       if ($('overlay').classList.contains('show')) {
         $('overlay').classList.remove('show');
@@ -961,6 +1006,11 @@
     const shown = (id) => $(id).classList.contains('show');
     if (document.querySelector('.fake-ad, .install-help')) return;
     if (shown('intro')) { if (k === 'Enter' || k === ' ' || k === 'Escape') { e.preventDefault(); $('btn-intro-ok').click(); } return; }
+    if (shown('howto')) {
+      if (/^[1-5]$/.test(k) && +k <= reachedChapter()) { e.preventDefault(); startPractice(+k); }
+      if (k === 'Escape') { e.preventDefault(); $('howto').classList.remove('show'); }
+      return;
+    }
     if (shown('adoffer')) {
       if (k === 'Enter') { e.preventDefault(); $('btn-ad-hint').click(); }
       if (k === 'Escape') { e.preventDefault(); closeAdOffer(); }

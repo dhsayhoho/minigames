@@ -148,3 +148,7 @@ body.kbd .slot-num { display: inline; fill: #B4AE9F; font-size: 12px; font-weigh
 
 /* 시험용(?unlock)이 아니면 챕터 버튼 자리를 접는다 */
 .chapters:empty { display: none; }
+
+/* 게임 방법: 챕터별 연습 고르기 */
+.howto-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.howto-list button { border: 1px solid #CFC8B8; border-radius: 12px; padding: 11px 14px; font-size: 15px; background: #FBF9F4; }

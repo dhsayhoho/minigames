@@ -336,8 +336,21 @@
   }
   const setKeyStore = (s) => { keyStore = s; };
 
+  // ---------- 게임 방법 연습 문제 (챕터마다 가장 쉬운 예시 하나, 고정) ----------
+  // 생성기로 수천 개를 만들어 조건(회전: 돌려야 풀림, 뒤집기: 뒤집어야 풀림, 대각선: 대각선 대칭으로만 풀림)에
+  // 맞는 것 중 조각이 가장 작은 문제를 골라 박아 두었다. [조각 칸 목록, 정답이면 1]
+  const PRACTICE = {"1":{"axis":"v","pieces":[[[[0,0],[0,1],[0,2]],1],[[[0,0],[1,0],[2,0]],1]]},"2":{"axis":"h","pieces":[[[[0,0],[0,1],[0,2],[1,2],[1,3],[1,4]],1],[[[0,0],[1,0],[2,0]],1],[[[0,0],[1,0],[0,1],[1,1]],0]]},"3":{"axis":"v","pieces":[[[[2,0],[2,1],[0,2],[1,2],[2,2],[0,3]],1],[[[0,0],[1,0],[2,0],[0,1],[2,1],[0,2]],0],[[[1,0],[0,1],[1,1],[0,2]],1],[[[0,0],[1,0],[0,1],[1,1]],0]]},"4":{"axis":"d","pieces":[[[[2,0],[2,1],[0,2],[1,2],[2,2]],1],[[[0,0],[0,1],[1,1],[2,1],[1,2]],0],[[[2,0],[3,0],[1,1],[2,1],[0,2],[1,2],[0,3]],1],[[[0,0],[0,1],[0,2],[0,3],[0,4]],0]]},"5":{"axis":"h","pieces":[[[[2,0],[2,1],[3,1],[0,2],[1,2],[2,2]],1],[[[0,0],[1,0],[2,0],[3,0]],0],[[[1,0],[2,0],[0,1],[1,1]],1],[[[0,0],[1,0],[1,1],[1,2],[1,3],[2,3]],0]]}};
+  const PRACTICE_LEVEL = { 1: 1, 2: 21, 3: 41, 4: 61, 5: 81 }; // 규칙(회전·뒤집기·색·시간)은 그 챕터 첫 단계와 같게
+  function practicePuzzle(ch) {
+    const d = PRACTICE[ch];
+    const cfg = Object.assign(levelConfig(PRACTICE_LEVEL[ch]), { practice: ch, boss: false, pieces: d.pieces.length });
+    if (cfg.time) cfg.time = 60;
+    const pieces = d.pieces.map(([cells, ans], i) => ({ id: i, cells: normalize(cells), answer: !!ans }));
+    return { cfg, axis: d.axis, full: null, pieces };
+  }
+
   const api = { normalize, size, rotate, flip, canon, orientations, congruent, isConnected,
-    symmetryAxes, combine, canFormSymmetric, levelConfig, generate, shapeKey, seedFor, puzzleFor, setKeyStore, blockStart };
+    symmetryAxes, combine, canFormSymmetric, levelConfig, generate, shapeKey, seedFor, puzzleFor, setKeyStore, blockStart, practicePuzzle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Puzzle = api;
 })(this);
