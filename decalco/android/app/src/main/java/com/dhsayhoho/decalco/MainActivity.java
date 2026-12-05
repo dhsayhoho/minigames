@@ -1,4 +1,4 @@
-package com.dhsayhoho.mirrorpuzzle;
+package com.dhsayhoho.decalco;
 
 import com.getcapacitor.BridgeActivity;
 

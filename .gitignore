@@ -6,5 +6,5 @@ dist-web/
 *.jks
 *.keystore
 # 단, 테스트 빌드 전용 키는 일부러 올린다 (폰에서 업데이트 설치가 되도록)
-!mirror-puzzle/android/app/test-debug.keystore
+!decalco/android/app/test-debug.keystore
 keystore.properties

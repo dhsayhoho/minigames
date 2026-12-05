@@ -1,6 +1,6 @@
 {
-  "name": "미러 퍼즐",
-  "short_name": "미러 퍼즐",
+  "name": "데칼코 - 두뇌 미러 퍼즐",
+  "short_name": "데칼코",
   "description": "두 조각을 맞붙여 대칭 모양을 만드는 두뇌 퍼즐",
   "lang": "ko",
   "start_url": "./",

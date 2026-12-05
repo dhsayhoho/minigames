@@ -6,7 +6,7 @@
 
 | 게임 | 소개 | 상태 |
 |---|---|---|
-| [미러 퍼즐](mirror-puzzle/) | 두 조각을 맞붙여 대칭 모양을 만드는 두뇌 퍼즐 | [웹 공개](https://dhsayhoho.github.io/mirror-puzzle/) · 구글 플레이 출시 준비 중 |
+| [데칼코 - 두뇌 미러 퍼즐](decalco/) | 두 조각을 맞붙여 대칭 모양을 만드는 두뇌 퍼즐 | [웹 공개](https://dhsayhoho.github.io/decalco/) · 구글 플레이 출시 준비 중 |
 
 ## 새 게임을 추가할 때
 - 최상위에 게임 폴더를 하나 만든다 (예: `color-sort/`). 영어 소문자와 하이픈으로.
@@ -17,7 +17,7 @@
 - `app-ads.txt` AdMob 인증 파일 원본. 개발자 계정 하나에 하나라서 모든 게임이 같이 쓴다. 실제로 AdMob이 읽는 곳은 `https://dhsayhoho.github.io/app-ads.txt` (별도 저장소 `dhsayhoho.github.io`)다.
 
 ## 자동 빌드
-- `.github/workflows/android-apk.yml` 미러 퍼즐 테스트 APK (Releases의 `test-build`). 게임이 늘면 게임마다 이런 파일을 하나씩 둔다.
+- `.github/workflows/android-apk.yml` 데칼코 테스트 APK (Releases의 `test-build`). 게임이 늘면 게임마다 이런 파일을 하나씩 둔다.
 
 ## 웹에 공개되는 것
 게임 코드 저장소(이 저장소)는 웹 페이지로 공개하지 않는다. 스토어에 필요한 웹 주소는 모두 개발자 홈페이지 저장소 `dhsayhoho.github.io`에 둔다.

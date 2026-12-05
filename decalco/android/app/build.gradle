@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "com.dhsayhoho.mirrorpuzzle"
+    namespace = "com.dhsayhoho.decalco"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.dhsayhoho.mirrorpuzzle"
+        applicationId "com.dhsayhoho.decalco"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

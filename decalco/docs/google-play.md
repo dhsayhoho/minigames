@@ -12,11 +12,11 @@
    등록비 $25(한 번만). 신분증 등으로 본인 확인을 한다. 며칠 걸릴 수 있다.
 
 ## 1. PC에서 프로젝트 받기
-저장소 폴더(`minigames`)에서 최신 내용을 받고, 게임 폴더(`mirror-puzzle`)로 들어가서:
+저장소 폴더(`minigames`)에서 최신 내용을 받고, 게임 폴더(`decalco`)로 들어가서:
 
 ```
 git pull origin main
-cd mirror-puzzle
+cd decalco
 npm install
 npm run sync
 npm run open
@@ -42,17 +42,17 @@ Android Studio 위쪽의 ▶(Run) 버튼을 누른다.
 
 ## 4. 개인정보처리방침 주소
 구글 플레이는 개인정보처리방침을 웹 주소로 요구한다. 개발자 홈페이지 저장소(`dhsayhoho.github.io`)에 올려 두었다.
-- 개인정보처리방침: `https://dhsayhoho.github.io/mirror-puzzle/privacy.html`
+- 개인정보처리방침: `https://dhsayhoho.github.io/decalco/privacy.html`
 - 웹사이트(스토어 등록정보의 "웹사이트" 칸): `https://dhsayhoho.github.io`
-- 내용을 고칠 때는 `dhsayhoho.github.io` 저장소의 `mirror-puzzle/privacy.html`을 고친다. minigames 저장소에는 복사본을 두지 않는다.
+- 내용을 고칠 때는 `dhsayhoho.github.io` 저장소의 `decalco/privacy.html`을 고친다. minigames 저장소에는 복사본을 두지 않는다.
 
 ## 5. Play Console에서 앱 만들기
-**앱 만들기**: 앱 이름 `미러 퍼즐`, 기본 언어 한국어, 앱/게임은 **게임**, 무료/유료는 **무료**.
+**앱 만들기**: 앱 이름 `데칼코 - 두뇌 미러 퍼즐`, 기본 언어 한국어, 앱/게임은 **게임**, 무료/유료는 **무료**.
 
 ### 앱 콘텐츠 (대시보드의 "앱 설정" 항목)
 | 항목 | 답 |
 |---|---|
-| 개인정보처리방침 | `https://dhsayhoho.github.io/mirror-puzzle/privacy.html` |
+| 개인정보처리방침 | `https://dhsayhoho.github.io/decalco/privacy.html` |
 | 앱 액세스 권한 | 모든 기능을 제한 없이 이용 가능 |
 | 광고 | **예, 광고가 있음** (보상형 광고) |
 | 콘텐츠 등급 | 설문 작성(카테고리: 게임). 폭력·선정성·도박·사용자 간 소통·구매 모두 "아니요" → 전체이용가 수준 |
@@ -115,7 +115,7 @@ Android Studio 위쪽의 ▶(Run) 버튼을 누른다.
 3. `npm run sync` → Android Studio에서 같은 업로드 키로 AAB를 다시 만든다 → Play Console에 새 버전으로 올린다.
 
 ## 참고: 설정해 둔 것
-- 앱 ID: `com.dhsayhoho.mirrorpuzzle` (**처음 올린 뒤에는 바꿀 수 없다.** 바꾸려면 첫 업로드 전에 `capacitor.config.json`과 `android/app/build.gradle`을 고친다.)
+- 앱 ID: `com.dhsayhoho.decalco` (**처음 올린 뒤에는 바꿀 수 없다.** 바꾸려면 첫 업로드 전에 `capacitor.config.json`과 `android/app/build.gradle`을 고친다.)
 - Capacitor 8.6.3, targetSdk 36, minSdk 24 (안드로이드 7.0 이상)
 - 화면 세로 고정, 진동 권한, 뒤로가기 버튼 처리, 앱을 내렸다 돌아오면 제한 시간이 줄지 않게 보정
 - AdMob 플러그인 `@capacitor-community/admob` 8.5.1 (보상형 광고만 사용)

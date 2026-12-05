@@ -27,7 +27,7 @@ if (target === 'web') {
       '<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">',
       '<meta name="mobile-web-app-capable" content="yes">',
       '<meta name="apple-mobile-web-app-capable" content="yes">',
-      '<meta name="apple-mobile-web-app-title" content="미러 퍼즐">',
+      '<meta name="apple-mobile-web-app-title" content="데칼코">',
       '</head>'].join('\n'))
     .replace('</body>', '<script src="pwa.js"></script>\n</body>');
 }
@@ -40,7 +40,7 @@ if (target === 'web') {
   walk(out);
   let rev = 'dev';
   try { rev = execSync('git rev-parse --short HEAD', { cwd: root }).toString().trim(); } catch (e) { /* git 없음 */ }
-  const version = 'mirror-' + rev + '-' + Date.now().toString(36);
+  const version = 'decalco-' + rev + '-' + Date.now().toString(36);
   const sw = fs.readFileSync(path.join(root, 'web', 'sw.js'), 'utf8')
     .replace('__VERSION__', version)
     .replace('__FILES__', JSON.stringify(['./', ...files.filter((f) => f !== 'index.html')], null, 2));

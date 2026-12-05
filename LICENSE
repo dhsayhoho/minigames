@@ -11,7 +11,7 @@ copyright holder. Public visibility of this repository does not grant any licens
 
 예외 / Exceptions:
 - Third-party components keep their own licenses, for example the Capacitor
-  Android project template under mirror-puzzle/android/ (MIT, Ionic) and the
+  Android project template under decalco/android/ (MIT, Ionic) and the
   npm packages listed in each game's package.json.
-- mirror-puzzle/android/app/test-debug.keystore is a test-only signing key with a
+- decalco/android/app/test-debug.keystore is a test-only signing key with a
   public password, used only for test builds. It is not a release key.
