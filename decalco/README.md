@@ -10,7 +10,7 @@
 ## 웹 버전 (광고 없음, 홈 화면 설치 가능)
 - 주소: https://dhsayhoho.github.io/decalco/
 - 폰 브라우저에서 열고 타이틀의 **📲 홈 화면에 추가**(아이폰은 Safari 공유 → 홈 화면에 추가)를 누르면 앱처럼 설치된다. 한 번 열면 인터넷 없이도 된다.
-- 배포: 이 폴더에서 `npm run publish:web` → 옆에 받아 둔 `dhsayhoho.github.io` 저장소의 `decalco/`에 복사된다 → 그 저장소를 커밋·푸시하면 몇 분 뒤 반영.
+- 배포: 이 폴더에서 `npm run release:web`(검사 후 빌드·복사) → 옆에 받아 둔 `dhsayhoho.github.io` 저장소의 `decalco/`에 복사된다 → 그 저장소를 커밋·푸시하면 몇 분 뒤 반영.
 - 웹 전용 파일은 `web/`(PWA 설정, 서비스 워커, 아이콘). 게임 코드(`index.html`, `src/`)는 앱과 같이 쓴다.
 - PC(마우스가 주 입력인 기기)에서는 키보드로도 할 수 있다: 숫자 키 조각 올리기, 화살표 이동, Tab 조각 바꾸기, R 회전, F 뒤집기, Backspace 내리기, Enter 정답, H 힌트, Esc 처음으로. 터치 기기에서는 안내가 숨겨지고, 키를 누르면 그때 켜진다.
 - 웹에서는 광고가 없다. 주소 끝에 `?testads`를 붙이면 시험용 가짜 광고로 광고 흐름만 볼 수 있다.
@@ -36,6 +36,12 @@ npm install
 npm run sync   # 웹 파일을 www/로 복사하고 android/에 반영 (코드 고칠 때마다)
 npm run open   # Android Studio로 열기
 ```
+
+## 검사 (하네스)
+- `npm test` 퍼즐 규칙 1~200단계 (약 10초) · `npm run test:full` 1~620단계
+- `npm run test:e2e` 진짜 브라우저로 화면 검사 (약 1분, 처음 한 번 `npm i --no-save playwright@1.63.0 && npx playwright@1.63.0 install chromium`)
+- `npm run check` 둘 다. main에 푸시하면 CI가 같은 검사를 돌리고, 통과해야 테스트 APK가 나온다.
+- 에이전트 지침은 [CLAUDE.md](CLAUDE.md), 결정 기록은 [docs/decisions.md](docs/decisions.md)
 
 ## 파일
 - `index.html` 화면 뼈대

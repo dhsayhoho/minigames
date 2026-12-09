@@ -1043,5 +1043,8 @@
     if (map[k]) { e.preventDefault(); map[k](); }
   });
 
+  // 자동 화면 검사(test/e2e)용 창구: 주소에 ?e2e 가 있을 때만 게임 상태를 읽을 수 있게 한다
+  if (/[?&]e2e\b/.test(location.search)) window.__decalco = { st: () => st, L: () => L };
+
   renderTitle();
 })();

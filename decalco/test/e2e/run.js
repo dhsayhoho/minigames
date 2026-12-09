@@ -1,0 +1,327 @@
+// 화면 검사 (npm run test:e2e). 진짜 브라우저(Playwright Chromium)로 게임을 조작해 본다.
+//   node test/e2e/run.js            전부
+//   node test/e2e/run.js 광고 키보드  이름에 그 글자가 들어간 시나리오만
+// 처음 한 번 준비: npx playwright@1.63.0 install chromium  (클라우드 세션에는 이미 있음)
+// 게임 상태는 주소에 ?e2e 를 붙이면 열리는 window.__decalco 로 읽는다 (src/game.js 맨 끝).
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+let chromium, devices;
+try { ({ chromium, devices } = require('playwright')); } catch (e) {
+  console.error('playwright 가 없습니다. 한 번만: npm i --no-save playwright@1.63.0 && npx playwright@1.63.0 install chromium');
+  process.exit(2);
+}
+
+const ROOT = path.join(__dirname, '..', '..');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PHONE = devices['Pixel 7'];
+const PC = { viewport: { width: 1280, height: 800 } };
+
+// ---------- 정적 서버 (/<mount>/ 아래에 폴더를 붙인다) ----------
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+function serve(mounts) {
+  const srv = http.createServer((req, res) => {
+    const url = decodeURIComponent(req.url.split('?')[0]);
+    for (const [prefix, dir] of Object.entries(mounts)) {
+      if (!url.startsWith(prefix)) continue;
+      let f = path.join(dir, url.slice(prefix.length));
+      if (!f.startsWith(dir)) break;
+      if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+      if (!fs.existsSync(f)) break;
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      return fs.createReadStream(f).pipe(res);
+    }
+    res.writeHead(404); res.end('not found');
+  });
+  return new Promise((r) => srv.listen(0, '127.0.0.1', () => r(srv)));
+}
+
+// ---------- 게임 조작 도우미 ----------
+const G = (page) => ({
+  st: () => page.evaluate(() => { const s = window.__decalco.st(); return s && { level: s.level, practice: s.practice, done: s.done, selected: s.selected && s.pieces.indexOf(s.selected),
+    cfg: s.cfg, pieces: s.pieces.map((p) => ({ cells: p.cells, answer: p.answer, loc: p.loc, x: p.x, y: p.y, gone: p.gone, vis: p.vis })) }; }),
+  L: () => page.evaluate(() => { const L = window.__decalco.L(); const r = document.getElementById('stage').getBoundingClientRect(); return { S: L.S, board: L.board, ox: r.left, oy: r.top }; }),
+});
+
+async function closeCards(page) {
+  for (let i = 0; i < 3; i++) {
+    if (await page.evaluate(() => document.getElementById('intro').classList.contains('show'))) { await page.click('#btn-intro-ok'); await sleep(150); }
+  }
+}
+
+async function start(page, base, level, extra = {}) {
+  await page.goto(base + '?e2e');
+  await page.evaluate(([lv, extra]) => {
+    localStorage.clear();
+    localStorage.setItem('mirror.tutorial', 'true');
+    localStorage.setItem('mirror.intros', '[2,3,4,5,6]');
+    localStorage.setItem('mirror.level', String(lv));
+    for (const [k, v] of Object.entries(extra)) localStorage.setItem('mirror.' + k, v);
+  }, [level, extra]);
+  await page.reload();
+  await page.click('#btn-start');
+  await sleep(300);
+  await closeCards(page);
+}
+
+async function pointOf(page, i, cell) {
+  const s = await G(page).st(), L = await G(page).L(), v = s.pieces[i].vis;
+  return { x: L.ox + v.tx + (cell[0] + 0.5) * v.sc, y: L.oy + v.ty + (cell[1] + 0.5) * v.sc };
+}
+async function drag(page, i, cell, gx, gy) {
+  const L = await G(page).L(), a = await pointOf(page, i, cell);
+  await page.mouse.move(a.x, a.y); await page.mouse.down();
+  await page.mouse.move(a.x + 10, a.y - 10, { steps: 2 });
+  await page.mouse.move(L.ox + L.board.x + (gx + cell[0] + 0.5) * L.S, L.oy + L.board.y + (gy + cell[1] + 0.5) * L.S, { steps: 5 });
+  await page.mouse.up(); await sleep(320);
+}
+
+// 지금 화면의 문제를 마우스로 푼다. 반환: 결과 카드 제목 (못 풀면 토스트 문구)
+async function solve(page) {
+  let s = await G(page).st();
+  const ai = s.pieces.findIndex((p) => p.answer && !p.gone), bi = s.pieces.findIndex((p, i) => p.answer && !p.gone && i !== ai);
+  const sol = await page.evaluate(([a, b, cfg]) => { const P = window.Puzzle;
+    for (let f = 0; f < (cfg.flip ? 2 : 1); f++) for (let r = 0; r < (cfg.rotate ? 4 : 1); r++) {
+      let c = b; if (f) c = P.flip(c); for (let k = 0; k < r; k++) c = P.rotate(c);
+      const sa = P.size(a), sb = P.size(c);
+      for (let dy = -sb.h; dy <= sa.h; dy++) for (let dx = -sb.w; dx <= sa.w; dx++) {
+        const x = P.combine(a, c, dx, dy); if (!x.overlap && x.touching && P.symmetryAxes(x.cells).length) return { f, r, dx, dy, c, sa, sb }; } } },
+  [s.pieces[ai].cells, s.pieces[bi].cells, s.cfg]);
+  if (!sol) return 'no solution';
+  // b 를 골라 뒤집기/돌리기 (아래 칸에 있을 때)
+  if (sol.f || sol.r) {
+    if ((await G(page).st()).selected !== bi) { const p = await pointOf(page, bi, s.pieces[bi].cells[0]); await page.mouse.click(p.x, p.y); await sleep(120); }
+    for (let k = 0; k < sol.f; k++) { await page.click('#btn-flip'); await sleep(220); }
+    for (let k = 0; k < sol.r; k++) { await page.click('#btn-rotate'); await sleep(220); }
+  }
+  // a 를 판 가운데쯤, b 를 정답 자리에
+  const L = await G(page).L(), cols = L.board.w / L.S, rows = L.board.h / L.S;
+  const minX = Math.min(0, sol.dx), maxX = Math.max(sol.sa.w, sol.dx + sol.sb.w), minY = Math.min(0, sol.dy), maxY = Math.max(sol.sa.h, sol.dy + sol.sb.h);
+  await drag(page, ai, s.pieces[ai].cells[0], Math.round((cols - (maxX - minX)) / 2 - minX), Math.round((rows - (maxY - minY)) / 2 - minY));
+  s = await G(page).st();
+  await drag(page, bi, sol.c[0], s.pieces[ai].x + sol.dx, s.pieces[ai].y + sol.dy);
+  await page.click('#btn-check');
+  for (let i = 0; i < 30; i++) {
+    await sleep(100);
+    const r = await page.evaluate(() => ({ shown: document.getElementById('overlay').classList.contains('show'), title: document.getElementById('result-title').textContent,
+      toast: document.getElementById('toast').classList.contains('show') ? document.getElementById('toast').textContent : '' }));
+    if (r.shown) return r.title;
+    if (r.toast && !r.toast.startsWith('보스 문제') && i > 4) return 'toast: ' + r.toast;
+  }
+  return 'no result';
+}
+const sig = (page) => page.evaluate(() => JSON.stringify(window.__decalco.st().pieces.map((p) => p.cells)));
+
+// ---------- 시나리오 ----------
+const scenarios = [];
+const it = (name, fn) => scenarios.push({ name, fn });
+
+it('단계 풀기 (챕터 1~5, 마우스·터치)', async ({ phone, base }) => {
+  const p = await phone();
+  for (const lv of [1, 2, 20, 21, 22, 41, 45, 61, 81]) {
+    await start(p, base, lv);
+    const title = await solve(p);
+    if (title !== '대칭 완성') throw new Error(`${lv}단계: ${title}`);
+    const saved = await p.evaluate(() => localStorage.getItem('mirror.level'));
+    if (+saved !== lv + 1) throw new Error(`${lv}단계 뒤 진행 저장이 ${saved}`);
+  }
+});
+
+it('같은 단계는 다시 열어도 같은 문제', async ({ phone, base }) => {
+  const p = await phone();
+  await start(p, base, 33);
+  const a = await sig(p);
+  await p.click('#btn-home'); await p.click('#btn-start'); await sleep(300);
+  if (a !== await sig(p)) throw new Error('처음으로 → 이어서 하기 후 문제가 바뀜');
+  await p.reload(); await p.click('#btn-start'); await sleep(300);
+  if (a !== await sig(p)) throw new Error('새로고침 후 문제가 바뀜');
+});
+
+it('챕터별 조각 수와 힌트 버튼', async ({ phone, base }) => {
+  const p = await phone();
+  for (const [lv, n, hintOff] of [[3, 2, true], [23, 3, false], [43, 4, false], [40, 3, true]]) {
+    await start(p, base, lv);
+    const s = await G(p).st();
+    if (s.pieces.length !== n) throw new Error(`${lv}단계 조각 ${s.pieces.length}개 (기대 ${n})`);
+    const off = await p.evaluate(() => document.getElementById('btn-hint').disabled);
+    if (off !== hintOff) throw new Error(`${lv}단계 힌트 버튼 꺼짐=${off}`);
+  }
+});
+
+it('시간 초과 → 다시 도전은 같은 문제', async ({ phone, base }) => {
+  const p = await phone();
+  await start(p, base, 81);
+  const a = await sig(p);
+  await p.evaluate(() => { const real = Date.now, t0 = real(); Date.now = () => t0 + (real() - t0) * 60; });
+  await sleep(1800);
+  const card = await p.evaluate(() => ({ t: document.getElementById('result-title').textContent, b: [...document.querySelectorAll('#overlay button')].map((x) => x.textContent) }));
+  if (card.t !== '시간 초과' || card.b.join() !== '다시 도전') throw new Error(JSON.stringify(card));
+  await p.click('#btn-next'); await sleep(300);
+  if (a !== await sig(p)) throw new Error('다시 도전 후 문제가 바뀜');
+});
+
+it('웹 힌트: 광고 없음, ?testads 일 때만 가짜 광고', async ({ phone, base }) => {
+  const p = await phone();
+  await start(p, base, 22, { hints: '0' });
+  await p.click('#btn-hint'); await sleep(200);
+  if (await p.evaluate(() => document.getElementById('adoffer').classList.contains('show'))) throw new Error('웹에서 광고 제안이 뜸');
+  await p.goto(base + '?e2e&testads'); await p.click('#btn-start'); await sleep(300);
+  await p.click('#btn-hint'); await sleep(200);
+  await p.click('#btn-ad-hint'); await sleep(3300);
+  await p.click('.fake-ad .primary'); await sleep(300);
+  const gone = (await G(p).st()).pieces.filter((x) => x.gone).length;
+  if (gone !== 1) throw new Error('광고 보고 힌트를 받았는데 치워진 조각 ' + gone);
+});
+
+it('앱 광고 흐름 (가짜 AdMob): 동의 → 미리 받기 → 보상', async ({ browser, base }) => {
+  const ctx = await browser.newContext({ ...PHONE });
+  await ctx.addInitScript(() => {
+    const calls = (window.__calls = []); const L = {};
+    const AdMob = {
+      initialize: async (o) => { calls.push(['initialize', o]); },
+      requestConsentInfo: async () => { calls.push(['requestConsentInfo']); return { status: 'REQUIRED', isConsentFormAvailable: true, canRequestAds: false, privacyOptionsRequirementStatus: 'REQUIRED' }; },
+      showConsentForm: async () => { calls.push(['showConsentForm']); return { status: 'OBTAINED', canRequestAds: true, privacyOptionsRequirementStatus: 'REQUIRED' }; },
+      showPrivacyOptionsForm: async () => { calls.push(['showPrivacyOptionsForm']); },
+      prepareRewardVideoAd: async (o) => { calls.push(['prepareRewardVideoAd', o]); return { adUnitId: o.adId }; },
+      showRewardVideoAd: async () => { calls.push(['showRewardVideoAd']); setTimeout(() => { (L.onRewardedVideoAdReward || []).forEach((f) => f({})); (L.onRewardedVideoAdDismissed || []).forEach((f) => f()); }, 200); return {}; },
+      addListener: (ev, fn) => { (L[ev] = L[ev] || []).push(fn); return { remove: async () => {} }; },
+    };
+    window.Capacitor = { isNativePlatform: () => true, Plugins: { AdMob, App: { addListener: () => {}, exitApp: () => {} } } };
+  });
+  const p = await ctx.newPage();
+  await start(p, base, 22, { hints: '0' });
+  await sleep(800);
+  const names = await p.evaluate(() => window.__calls.map((c) => c[0]));
+  for (const n of ['initialize', 'requestConsentInfo', 'showConsentForm', 'prepareRewardVideoAd']) if (!names.includes(n)) throw new Error('호출 안 됨: ' + n);
+  const init = await p.evaluate(() => window.__calls[0][1]);
+  if (init.tagForChildDirectedTreatment !== false || init.maxAdContentRating !== 'ParentalGuidance') throw new Error('13세 이상 광고 설정이 다름');
+  await p.click('#btn-hint'); await sleep(150); await p.click('#btn-ad-hint'); await sleep(800);
+  if ((await G(p).st()).pieces.filter((x) => x.gone).length !== 1) throw new Error('보상 후 조각이 안 치워짐');
+  await ctx.close();
+});
+
+it('키보드 조작 (PC)', async ({ browser, base }) => {
+  const ctx = await browser.newContext(PC); const p = await ctx.newPage();
+  await start(p, base, 45);
+  if (!(await p.isVisible('.kbd-help'))) throw new Error('PC인데 키보드 안내가 안 보임');
+  const s = await G(p).st();
+  const ai = s.pieces.findIndex((x) => x.answer), bi = s.pieces.findIndex((x, i) => x.answer && i !== ai);
+  const sol = await p.evaluate(([a, b]) => { const P = window.Puzzle;
+    for (let f = 0; f < 2; f++) for (let r = 0; r < 4; r++) { let c = b; if (f) c = P.flip(c); for (let k = 0; k < r; k++) c = P.rotate(c);
+      const sa = P.size(a), sb = P.size(c);
+      for (let dy = -sb.h; dy <= sa.h; dy++) for (let dx = -sb.w; dx <= sa.w; dx++) { const x = P.combine(a, c, dx, dy); if (!x.overlap && x.touching && P.symmetryAxes(x.cells).length) return { f, r, dx, dy }; } } },
+  [s.pieces[ai].cells, s.pieces[bi].cells]);
+  await p.keyboard.press(String(ai + 1)); await sleep(250); // 숫자 키 = 아래 칸 번호 (조각 순서와 같음)
+  await p.keyboard.press(String(bi + 1)); await sleep(250);
+  for (let k = 0; k < sol.f; k++) { await p.keyboard.press('f'); await sleep(250); }
+  for (let k = 0; k < sol.r; k++) { await p.keyboard.press('r'); await sleep(250); }
+  await sleep(250);
+  const now = await G(p).st();
+  const mx = Math.round(now.pieces[ai].x + sol.dx - now.pieces[bi].x), my = Math.round(now.pieces[ai].y + sol.dy - now.pieces[bi].y);
+  for (let k = 0; k < Math.abs(mx); k++) { await p.keyboard.press(mx > 0 ? 'ArrowRight' : 'ArrowLeft'); await sleep(50); }
+  for (let k = 0; k < Math.abs(my); k++) { await p.keyboard.press(my > 0 ? 'ArrowDown' : 'ArrowUp'); await sleep(50); }
+  await sleep(200); await p.keyboard.press('Enter'); await sleep(1500);
+  if (await p.textContent('#result-title') !== '대칭 완성') throw new Error('키보드로 못 풂: ' + await p.textContent('#toast'));
+  await ctx.close();
+  // 폰에서는 안내가 숨겨짐
+  const m = await browser.newContext(PHONE); const mp = await m.newPage();
+  await start(mp, base, 22);
+  if (await mp.isVisible('.kbd-help')) throw new Error('폰에서 키보드 안내가 보임');
+  await m.close();
+});
+
+it('안드로이드 뒤로가기 (가짜 Capacitor)', async ({ browser, base }) => {
+  const ctx = await browser.newContext(PHONE);
+  await ctx.addInitScript(() => { window.__exit = 0; window.Capacitor = { Plugins: { App: { addListener: (ev, fn) => { window.__back = fn; }, exitApp: () => { window.__exit++; } } } }; });
+  const p = await ctx.newPage();
+  await start(p, base, 5);
+  const screen = () => p.evaluate(() => document.querySelector('.screen.active').id + (window.__exit ? '+exit' : ''));
+  await p.evaluate(() => window.__back()); await sleep(150);
+  if (await screen() !== 'title') throw new Error('게임에서 뒤로 → ' + await screen());
+  await p.evaluate(() => window.__back()); await sleep(150);
+  if (await screen() !== 'title+exit') throw new Error('타이틀에서 뒤로 → ' + await screen());
+  await ctx.close();
+});
+
+it('타이틀: 이어서 하기만, 게임 방법 연습은 진행에 영향 없음', async ({ phone, base }) => {
+  const p = await phone();
+  await p.goto(base + '?e2e');
+  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('mirror.level', '85'); localStorage.setItem('mirror.tutorial', 'true'); localStorage.setItem('mirror.hints', '4'); localStorage.setItem('mirror.stars', '{"3":2}'); });
+  await p.reload();
+  if (await p.evaluate(() => document.querySelectorAll('#chapters button').length)) throw new Error('챕터 버튼이 보임');
+  for (const ch of [2, 3]) {
+    await p.click('#btn-howto'); await sleep(200);
+    const n = await p.evaluate(() => document.querySelectorAll('#howto-list button').length);
+    if (n !== 5) throw new Error('연습 목록 ' + n + '개');
+    await p.evaluate((i) => document.querySelectorAll('#howto-list button')[i].click(), ch - 1); await sleep(250);
+    await closeCards(p);
+    const t = await solve(p);
+    if (t !== '연습 완료!') throw new Error(`연습 ${ch}: ${t}`);
+    await p.click('#btn-next'); await sleep(250);
+  }
+  const after = await p.evaluate(() => [localStorage.getItem('mirror.level'), localStorage.getItem('mirror.hints'), localStorage.getItem('mirror.stars')].join('|'));
+  if (after !== '85|4|{"3":2}') throw new Error('연습 후 저장값이 바뀜: ' + after);
+});
+
+it('효과음이 상황마다 난다', async ({ phone, base }) => {
+  const p = await phone();
+  await start(p, base, 2);
+  await p.evaluate(() => { window.__snd = []; const o = window.Sound.play; window.Sound.play = (n, a, d) => { window.__snd.push(n); return o(n, a, d); }; });
+  await solve(p);
+  const log = await p.evaluate(() => window.__snd);
+  for (const n of ['pick', 'snap', 'win']) if (!log.includes(n)) throw new Error('소리 없음: ' + n + ' / ' + log.join(','));
+});
+
+it('웹 빌드(PWA): 설치 정보, 오프라인, 다른 페이지는 가로채지 않음', async ({ browser, webBase }) => {
+  const ctx = await browser.newContext(PHONE); const p = await ctx.newPage();
+  await p.goto(webBase);
+  const m = await p.evaluate(async () => { const l = document.querySelector('link[rel=manifest]'); const j = await (await fetch(l.href)).json();
+    const st = await Promise.all(j.icons.map(async (i) => (await fetch(new URL(i.src, l.href))).status)); return { name: j.name, short: j.short_name, icons: st }; });
+  if (m.short !== '데칼코' || m.icons.some((s) => s !== 200)) throw new Error('manifest: ' + JSON.stringify(m));
+  await p.waitForFunction(() => navigator.serviceWorker.ready.then(() => true), null, { timeout: 15000 });
+  await sleep(1200); await p.reload(); await sleep(500);
+  if (!(await p.evaluate(() => !!navigator.serviceWorker.controller))) throw new Error('서비스 워커가 페이지를 안 맡음');
+  await ctx.setOffline(true);
+  await p.reload(); await sleep(500);
+  if (await p.textContent('#title h1') !== '데칼코') throw new Error('오프라인에서 안 열림');
+  await p.click('#btn-start'); await sleep(400);
+  if (!(await p.evaluate(() => document.querySelectorAll('#stage .piece').length))) throw new Error('오프라인에서 플레이 안 됨');
+  await ctx.setOffline(false);
+  await p.goto(webBase + 'privacy.html'); await sleep(300);
+  if (!/개인정보처리방침/.test(await p.textContent('h1'))) throw new Error('개인정보처리방침 대신 다른 화면');
+  await ctx.close();
+});
+
+// ---------- 실행 ----------
+(async () => {
+  const filter = process.argv.slice(2);
+  const list = scenarios.filter((s) => !filter.length || filter.some((f) => s.name.includes(f)));
+  // 웹 빌드를 만들어 /decalco/ 에 붙인다 (개인정보처리방침은 홈페이지 저장소에 있으니 시험용 한 장을 넣는다)
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-web.js'), 'web'], { stdio: 'ignore' });
+  const dist = path.join(ROOT, 'dist-web');
+  fs.writeFileSync(path.join(dist, 'privacy.html'), '<!doctype html><meta charset="utf-8"><h1>데칼코 개인정보처리방침 (시험용)</h1>');
+  const srv = await serve({ '/game/': ROOT, '/decalco/': dist });
+  const origin = 'http://127.0.0.1:' + srv.address().port;
+  const browser = await chromium.launch();
+  let failed = 0;
+  for (const s of list) {
+    const ctxs = [];
+    const phone = async () => { const c = await browser.newContext(PHONE); ctxs.push(c); const pg = await c.newPage(); pg.on('pageerror', (e) => pageErrors.push(e.message)); return pg; };
+    const pageErrors = [];
+    const t0 = Date.now();
+    try {
+      await s.fn({ browser, phone, base: origin + '/game/', webBase: origin + '/decalco/' });
+      if (pageErrors.length) throw new Error('페이지 오류: ' + pageErrors.join(' / '));
+      console.log(`✓ ${s.name} (${((Date.now() - t0) / 1000).toFixed(1)}초)`);
+    } catch (e) {
+      failed++;
+      console.log(`✗ ${s.name}\n    ${e.message}`);
+    }
+    for (const c of ctxs) await c.close().catch(() => {});
+  }
+  await browser.close(); srv.close();
+  console.log(failed ? `\n실패 ${failed} / ${list.length}` : `\n모두 통과 (${list.length}개)`);
+  process.exit(failed ? 1 : 0);
+})();
