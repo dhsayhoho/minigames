@@ -245,7 +245,7 @@ it('안드로이드 뒤로가기 (가짜 Capacitor)', async ({ browser, base }) 
   await ctx.close();
 });
 
-it('타이틀: 이어서 하기만, 게임 방법 연습은 진행에 영향 없음', async ({ phone, base }) => {
+it('타이틀: 이어서 하기만, 게임 방법 예시 5개(미리 보기 포함)는 진행에 영향 없음', async ({ phone, base }) => {
   const p = await phone();
   await p.goto(base + '?e2e');
   await p.evaluate(() => { localStorage.clear(); localStorage.setItem('mirror.level', '85'); localStorage.setItem('mirror.tutorial', 'true'); localStorage.setItem('mirror.hints', '4'); localStorage.setItem('mirror.stars', '{"3":2}'); });
@@ -263,6 +263,16 @@ it('타이틀: 이어서 하기만, 게임 방법 연습은 진행에 영향 없
   }
   const after = await p.evaluate(() => [localStorage.getItem('mirror.level'), localStorage.getItem('mirror.hints'), localStorage.getItem('mirror.stars')].join('|'));
   if (after !== '85|4|{"3":2}') throw new Error('연습 후 저장값이 바뀜: ' + after);
+  // 1챕터만 진행 중이어도 5개 챕터 예시가 모두 보이고, 안 간 챕터는 '미리 보기'
+  await p.evaluate(() => localStorage.setItem('mirror.level', '5')); await p.reload();
+  await p.click('#btn-howto'); await sleep(200);
+  const labels = await p.evaluate(() => [...document.querySelectorAll('#howto-list button')].map((x) => x.textContent));
+  if (labels.length !== 5 || !labels[4].includes('미리 보기') || labels[0].includes('미리 보기')) throw new Error('예시 목록: ' + labels.join(' / '));
+  await p.evaluate(() => document.querySelectorAll('#howto-list button')[3].click()); await sleep(250); // 아직 안 간 4챕터(대각선)
+  await closeCards(p);
+  if ((await solve(p)) !== '연습 완료!') throw new Error('미리 보기 연습(대각선)을 못 풂');
+  await p.click('#btn-next'); await sleep(200);
+  if (await p.evaluate(() => localStorage.getItem('mirror.level')) !== '5') throw new Error('미리 보기 연습 후 진행이 바뀜');
 });
 
 it('효과음이 상황마다 난다', async ({ phone, base }) => {

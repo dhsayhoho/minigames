@@ -885,14 +885,14 @@
     $('overlay').classList.remove('show');
     startLevel(0, 0, { practice: ch });
   }
+  // 5개 챕터 예시를 진행과 상관없이 항상 보여 준다. 아직 안 간 챕터는 '미리 보기'로 표시
   $('btn-howto').onclick = () => {
     const top = reachedChapter();
-    if (top <= 1) return startPractice(1);
     const list = $('howto-list');
     list.innerHTML = '';
-    for (let ch = 1; ch <= top; ch++) {
+    for (let ch = 1; ch <= 5; ch++) {
       const b = document.createElement('button');
-      b.textContent = ch + ' ' + PRACTICE_NAMES[ch];
+      b.textContent = ch + ' ' + PRACTICE_NAMES[ch] + (ch > top ? ' · 미리 보기' : '');
       b.onclick = () => startPractice(ch);
       list.appendChild(b);
     }
@@ -1007,7 +1007,7 @@
     if (document.querySelector('.fake-ad, .install-help')) return;
     if (shown('intro')) { if (k === 'Enter' || k === ' ' || k === 'Escape') { e.preventDefault(); $('btn-intro-ok').click(); } return; }
     if (shown('howto')) {
-      if (/^[1-5]$/.test(k) && +k <= reachedChapter()) { e.preventDefault(); startPractice(+k); }
+      if (/^[1-5]$/.test(k)) { e.preventDefault(); startPractice(+k); }
       if (k === 'Escape') { e.preventDefault(); $('howto').classList.remove('show'); }
       return;
     }
