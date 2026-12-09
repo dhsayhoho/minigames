@@ -154,7 +154,7 @@ it('챕터 안 조각 수(2→3→4)와 힌트 버튼', async ({ phone, base }) 
   }
 });
 
-it('단계형 힌트: 가짜 치우기(1) → 대칭축(1) → 방향(2) → 자리(3), 힌트대로 놓으면 풀림', async ({ phone, base }) => {
+it('단계형 힌트: 가짜 치우기(1, 가짜마다) → 대칭축(1) → 방향(2) → 자리(3), 힌트대로 놓으면 풀림', async ({ phone, base }) => {
   const p = await phone();
   // 30단계: 2챕터(회전), 조각 3개(가짜 1). 방향 단계가 나오도록 짝 조각이 돌아가 있는 문제를 고른다
   let lv = 30, needOrient = false;
@@ -191,6 +191,13 @@ it('단계형 힌트: 가짜 치우기(1) → 대칭축(1) → 방향(2) → 자
   await drag(p, bi, cells[0], gx - mx, gy - my); // 조각의 왼쪽 위를 점선의 왼쪽 위에
   await p.click('#btn-check'); await sleep(1500);
   if (await p.textContent('#result-title') !== '대칭 완성') throw new Error('점선 자리에 놓았는데 정답이 아님: ' + await p.textContent('#toast'));
+  // 가짜가 2개인 단계(4조각): 가짜 치우기 두 번 → 그다음 대칭축
+  await start(p, base, 18, { hints: '9' });
+  t = await press(); const t2 = await press();
+  const gone2 = (await G(p).st()).pieces.filter((x) => x.gone).length;
+  if (!/가짜/.test(t) || !/가짜/.test(t2) || gone2 !== 2 || await hintsNow() !== 7) throw new Error('가짜 2개 치우기: ' + [t, t2, gone2, await hintsNow()].join(' / '));
+  t = await press();
+  if (!/접히는 선/.test(t) || await hintsNow() !== 6) throw new Error('가짜를 다 치운 뒤 대칭축: ' + t);
   // 힌트가 모자라면 웹은 대기 안내
   await start(p, base, lv, { hints: '2' });
   await press(); await press();             // 가짜(1) + 대칭축(1) → 0개

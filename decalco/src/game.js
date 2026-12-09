@@ -616,7 +616,7 @@
   }
 
   // ---------- 힌트 (단계형) ----------
-  // 같은 문제에서 누를 때마다 더 강한 힌트: 가짜 치우기(가짜가 있을 때) → 대칭축 → 방향 → 자리.
+  // 같은 문제에서 누를 때마다 더 강한 힌트: 가짜 치우기(가짜가 남아 있는 동안 하나씩) → 대칭축 → 방향 → 자리.
   // 소모 개수는 HINT_COST. 보스와 연습에서는 못 쓴다. 한 번 보여 준 축·자리는 그 문제 동안 조각을 따라 남는다.
   const HINT_COST = { decoy: 1, axis: 1, orient: 2, spot: 3 };
   const HINT_NAME = { decoy: '가짜 치우기', axis: '대칭축', orient: '방향', spot: '자리' };
@@ -665,7 +665,7 @@
   }
   function nextHintStep() {
     const h = st.hint;
-    if (!h.decoy && st.pieces.some((p) => !p.answer && !p.gone)) return 'decoy';
+    if (st.pieces.some((p) => !p.answer && !p.gone)) return 'decoy'; // 가짜가 2개면 두 번
     if (!h.axis) return 'axis';
     const { anchor, partner } = hintPair(), sol = hintSolution(anchor, partner);
     if (!h.orient && !h.spot && sol && !sol.same) return 'orient';
