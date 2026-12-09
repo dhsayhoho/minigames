@@ -126,6 +126,10 @@ it('단계 풀기 (챕터 1~5, 마우스·터치)', async ({ phone, base }) => {
     if (title !== '대칭 완성') throw new Error(`${lv}단계: ${title}`);
     const saved = await p.evaluate(() => localStorage.getItem('mirror.level'));
     if (+saved !== lv + 1) throw new Error(`${lv}단계 뒤 진행 저장이 ${saved}`);
+    if (lv === 1) { // 첫 시도·빠름·힌트 없음 = 별 3개 → 1챕터부터 힌트 +1 (처음 2개 → 3개)
+      const h = await p.evaluate(() => localStorage.getItem('mirror.hints'));
+      if (h !== '3') throw new Error('1단계 별 3개 뒤 힌트가 ' + h);
+    }
   }
 });
 
@@ -162,11 +166,20 @@ it('시간 초과 → 다시 도전은 같은 문제', async ({ phone, base }) =
   if (a !== await sig(p)) throw new Error('다시 도전 후 문제가 바뀜');
 });
 
-it('웹 힌트: 광고 없음, ?testads 일 때만 가짜 광고', async ({ phone, base }) => {
+it('웹 힌트: 광고 없음, 기다리면 무료 힌트, ?testads 일 때만 가짜 광고', async ({ phone, base }) => {
   const p = await phone();
   await start(p, base, 30, { hints: '0' });
   await p.click('#btn-hint'); await sleep(200);
   if (await p.evaluate(() => document.getElementById('adoffer').classList.contains('show'))) throw new Error('웹에서 광고 제안이 뜸');
+  const wait = await p.textContent('#toast');
+  if (!/무료 힌트까지 \d+분/.test(wait)) throw new Error('무료 힌트 대기 안내 없음: ' + wait);
+  // 기다린 시간이 지났다고 치고 다시 누르면 무료 힌트로 가짜 조각이 치워진다
+  await p.evaluate(() => localStorage.setItem('mirror.freeHintAt', String(Date.now() - 1000)));
+  await sleep(1700);
+  await p.click('#btn-hint'); await sleep(300);
+  if ((await G(p).st()).pieces.filter((x) => x.gone).length !== 1) throw new Error('무료 힌트가 안 쓰임');
+  const after = await p.evaluate(() => [localStorage.getItem('mirror.hints'), +localStorage.getItem('mirror.freeHintAt') > Date.now()]);
+  if (after[0] !== '0' || !after[1]) throw new Error('무료 힌트 뒤 상태: ' + after);
   await p.goto(base + '?e2e&testads'); await p.click('#btn-start'); await sleep(300); await closeCards(p);
   await p.click('#btn-hint'); await sleep(200);
   await p.click('#btn-ad-hint'); await sleep(3300);

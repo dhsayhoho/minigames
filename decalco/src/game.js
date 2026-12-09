@@ -136,7 +136,7 @@
     $('level-label').textContent = st.practice ? '연습 · ' + PRACTICE_NAMES[st.practice] : levelName(level) + (cfg.boss ? ' 보스' : '');
     $('btn-rotate').disabled = !cfg.rotate;
     $('btn-flip').disabled = !cfg.flip;
-    updateHint();
+    if (!maybeGrantFreeHint()) updateHint();
     $('overlay').classList.remove('show');
     show('game');
     layout();
@@ -481,8 +481,8 @@
     best[st.level] = Math.max(best[st.level] || 0, count);
     store.set('stars', best);
     store.set('level', Math.max(store.get('level', 1), st.level + 1));
-    // 별 3개 보상 힌트는 힌트를 쓸 수 있는 챕터 2부터 준다 (챕터 1은 가짜 조각이 없어 힌트가 필요 없음)
-    if (count === 3 && st.cfg.chapter >= 2) store.set('hints', Math.min(MAX_HINTS, hints() + 1));
+    // 별 3개면 힌트 +1 (1챕터부터)
+    if (count === 3) store.set('hints', Math.min(MAX_HINTS, hints() + 1));
 
     const notes = [st.wrong === 0 ? '첫 시도' : '오답 ' + st.wrong + '번',
       Math.round(elapsed) + '초', st.hintUsed ? '힌트 사용' : '힌트 없음'];
@@ -616,6 +616,21 @@
   const hints = () => store.get('hints', 2); // 처음엔 2개
   const noWrongPieces = () => st && st.pieces.every((p) => p.answer); // 입문 챕터: 가짜 조각이 없음
   const adsAvailable = () => !!(window.Ads && window.Ads.available());
+  // 웹(광고 없음): 힌트가 0개가 되면 FREE_HINT_MIN 분 뒤 무료 힌트 1개. 앱은 광고로 받는다
+  const FREE_HINT_MIN = 10;
+  function freeHintLeftMs() {
+    let at = store.get('freeHintAt', 0);
+    if (!at) { at = Date.now() + FREE_HINT_MIN * 60000; store.set('freeHintAt', at); }
+    return Math.max(0, at - Date.now());
+  }
+  function maybeGrantFreeHint() {
+    if (adsAvailable() || hints() > 0 || freeHintLeftMs() > 0) return false;
+    store.set('hints', 1);
+    store.set('freeHintAt', 0);
+    updateHint();
+    toast('기다려 줘서 고마워요! 무료 힌트 1개가 생겼어요', 2200);
+    return true;
+  }
   function updateHint() {
     $('hint-count').textContent = hints() > 0 ? hints() : (adsAvailable() ? '+' : '0');
     $('btn-hint').disabled = !!(st && (st.cfg.boss || st.practice || noWrongPieces()));
@@ -626,13 +641,18 @@
     if (noWrongPieces()) return toast('이 단계는 힌트가 필요 없어요');
     const wrong = st.pieces.filter((p) => !p.answer && !p.gone);
     if (!wrong.length) return toast('남은 오답 조각이 없어요');
-    if (hints() <= 0) return adsAvailable() ? offerAdHint() : toast('힌트가 없어요. 별 3개로 깨면 하나씩 생겨요', 2200);
+    if (hints() <= 0) {
+      if (adsAvailable()) return offerAdHint();
+      if (maybeGrantFreeHint()) return useHint();
+      return toast('무료 힌트까지 ' + Math.ceil(freeHintLeftMs() / 60000) + '분 남았어요. 별 3개로 깨도 생겨요', 2600);
+    }
     const p = wrong[0];
     p.gone = true;
     p.g.classList.add('gone');
     if (st.selected === p) select(null);
     st.hintUsed = true;
     store.set('hints', hints() - 1);
+    if (hints() <= 0 && !adsAvailable()) store.set('freeHintAt', Date.now() + FREE_HINT_MIN * 60000); // 웹: 지금부터 무료 힌트 대기
     updateHint();
     updateLabel();
     coachUpdate();
