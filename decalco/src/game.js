@@ -602,16 +602,29 @@
   }
 
   // 보상형 광고를 보고, 끝까지 보면 onReward 실행. 보는 동안 시계는 멈춘다
-  function watchAd(onReward) {
+  // 광고 n편을 이어서 본다. 한 편 볼 때마다 onEach(몇 번째), 다 보면 onDone. 중간에 닫으면 거기서 멈춘다
+  function watchAds(n, onEach, onDone) {
+    let got = 0;
+    const next = () => watchAd(() => {
+      got++;
+      onEach(got);
+      if (got < n) { toast(`광고 ${got}/${n} 완료. 이어서 다음 광고를 보여 줄게요`, 1500); setTimeout(next, 1600); }
+      else onDone();
+    }, () => { if (got > 0 && got < n) toast(`광고 ${got}번 보고 힌트 ${got}개를 받았어요. ${n - got}번 더 보면 힌트를 쓸 수 있어요`, 2800); });
+    next();
+  }
+
+  function watchAd(onReward, onStop) {
     if (!window.Ads) return toast('광고를 쓸 수 없어요');
     const me = st;
     const wasRunning = st && !st.done;
     if (wasRunning) pauseClock();
     window.Ads.showRewarded().then((earned) => {
       if (st === me && wasRunning) resumeClock();
-      if (earned) { sfx('hint'); onReward(); }
-      else if (earned === null) toast('광고를 불러오지 못했어요. 잠시 뒤 다시 해 주세요', 2200);
+      if (earned) { sfx('hint'); onReward(); return; }
+      if (earned === null) toast('광고를 불러오지 못했어요. 잠시 뒤 다시 해 주세요', 2200);
       else toast('광고를 끝까지 보면 받을 수 있어요', 2000);
+      if (onStop) setTimeout(onStop, 2300);
     });
   }
 
@@ -748,7 +761,10 @@
   function offerAdHint(step, cost) {
     pauseClock();
     $('adoffer-title').textContent = hints() > 0 ? '힌트가 모자라요' : '힌트가 없어요';
-    $('adoffer-text').textContent = `다음 힌트(${HINT_NAME[step]})는 ${cost}개 필요해요. 지금 ${hints()}개. 짧은 광고를 끝까지 보면 힌트 1개를 받아요.`;
+    const need = cost - hints();
+    $('adoffer-text').textContent = `다음 힌트(${HINT_NAME[step]})는 ${cost}개 필요해요. 지금 ${hints()}개.` +
+      (need > 1 ? ` 광고 ${need}편을 이어서 보면 바로 써요.` : ' 짧은 광고를 끝까지 보면 바로 써요.');
+    $('btn-ad-hint').textContent = need > 1 ? `▶ 광고 ${need}번 보고 힌트 받기` : '▶ 광고 보고 힌트 받기';
     $('adoffer').classList.add('show');
   }
   function closeAdOffer() {
@@ -759,13 +775,11 @@
   $('btn-ad-hint').onclick = () => {
     $('adoffer').classList.remove('show');
     resumeClock();
-    watchAd(() => {
-      store.set('hints', Math.min(MAX_HINTS, hints() + 1));
-      updateHint();
-      const step = nextHintStep();
-      if (step && hints() >= HINT_COST[step]) useHint();
-      else if (step) toast(`힌트 1개를 받았어요. ${HINT_NAME[step]} 힌트까지 ${HINT_COST[step] - hints()}개 더 필요해요`, 2600);
-    });
+    // 모자란 개수만큼 광고를 이어서 보여 주고, 다 보면 그 힌트를 바로 쓴다
+    const step = nextHintStep();
+    if (!step) return;
+    const need = Math.max(1, HINT_COST[step] - hints());
+    watchAds(need, () => { store.set('hints', Math.min(MAX_HINTS, hints() + 1)); updateHint(); }, () => { if (hints() >= HINT_COST[step]) useHint(); });
   };
 
   // ---------- 기타 ----------
