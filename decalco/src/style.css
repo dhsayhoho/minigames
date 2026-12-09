@@ -155,3 +155,9 @@ body.kbd .slot-num { display: inline; fill: #B4AE9F; font-size: 12px; font-weigh
 
 /* 저작권 표시 (타이틀 맨 아래) */
 .copyright { position: absolute; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 11px; color: #B4AE9F; }
+
+/* 단계형 힌트: 대칭축(조각 위), 자리 점선(조각 아래), 방향 맞춘 조각 반짝임 */
+.hint-axis { stroke: var(--gold); stroke-width: 3; stroke-dasharray: 8 6; stroke-linecap: round; pointer-events: none; opacity: .9; }
+.hint-ghost { fill: rgba(127,119,221,0.12); stroke: var(--accent-2); stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
+@keyframes hintFlash { 0%, 100% { filter: none; } 30%, 70% { filter: drop-shadow(0 0 6px #F2A33A) brightness(1.15); } }
+.piece.hint-flash path { animation: hintFlash 1.2s ease-in-out 2; }

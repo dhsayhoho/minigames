@@ -145,13 +145,57 @@ it('같은 단계는 다시 열어도 같은 문제', async ({ phone, base }) =>
 
 it('챕터 안 조각 수(2→3→4)와 힌트 버튼', async ({ phone, base }) => {
   const p = await phone();
-  for (const [lv, n, hintOff] of [[3, 2, true], [10, 3, false], [18, 4, false], [23, 2, true], [30, 3, false], [40, 4, true], [95, 4, false]]) {
+  for (const [lv, n, hintOff] of [[3, 2, false], [10, 3, false], [18, 4, false], [23, 2, false], [30, 3, false], [40, 4, true], [95, 4, false]]) { // 힌트는 보스(40)에서만 꺼짐
     await start(p, base, lv);
     const s = await G(p).st();
     if (s.pieces.length !== n) throw new Error(`${lv}단계 조각 ${s.pieces.length}개 (기대 ${n})`);
     const off = await p.evaluate(() => document.getElementById('btn-hint').disabled);
     if (off !== hintOff) throw new Error(`${lv}단계 힌트 버튼 꺼짐=${off}`);
   }
+});
+
+it('단계형 힌트: 가짜 치우기(1) → 대칭축(1) → 방향(2) → 자리(3), 힌트대로 놓으면 풀림', async ({ phone, base }) => {
+  const p = await phone();
+  // 30단계: 2챕터(회전), 조각 3개(가짜 1). 방향 단계가 나오도록 짝 조각이 돌아가 있는 문제를 고른다
+  let lv = 30, needOrient = false;
+  for (lv = 28; lv <= 33; lv++) {
+    await start(p, base, lv, { hints: '9' });
+    needOrient = await p.evaluate(() => { const st = window.__decalco.st(), P = window.Puzzle; const [a, b] = st.pieces.filter((x) => x.answer);
+      return !P.canFormSymmetric(a.cells, b.cells, 'none'); });
+    if (needOrient) break;
+  }
+  if (!needOrient) throw new Error('돌려야 풀리는 3조각 문제를 못 찾음');
+  const hintsNow = () => p.evaluate(() => +localStorage.getItem('mirror.hints'));
+  const press = async () => { await p.click('#btn-hint'); await sleep(450); return p.textContent('#toast'); };
+  let t = await press();
+  if (!/가짜/.test(t) || await hintsNow() !== 8 || (await G(p).st()).pieces.filter((x) => x.gone).length !== 1) throw new Error('1단계(가짜 치우기): ' + t + ' / ' + await hintsNow());
+  t = await press();
+  if (!/접히는 선/.test(t) || await hintsNow() !== 7 || !(await p.evaluate(() => document.querySelectorAll('#stage .hint-axis').length))) throw new Error('2단계(대칭축): ' + t);
+  if (!(await G(p).st()).pieces.some((x) => x.answer && x.loc === 'board')) throw new Error('대칭축 힌트 때 기준 조각이 판에 안 올라감');
+  t = await press();
+  if (!/방향/.test(t) || await hintsNow() !== 5) throw new Error('3단계(방향): ' + t + ' / ' + await hintsNow());
+  const oriented = await p.evaluate(() => { const st = window.__decalco.st(), P = window.Puzzle; const [a, b] = st.pieces.filter((x) => x.answer); return P.canFormSymmetric(a.cells, b.cells, 'none'); });
+  if (!oriented) throw new Error('방향 힌트 뒤에도 짝 방향이 안 맞음');
+  t = await press();
+  const ghosts = await p.evaluate(() => document.querySelectorAll('#stage .hint-ghost').length);
+  if (!/점선 자리/.test(t) || await hintsNow() !== 2 || !ghosts) throw new Error('4단계(자리): ' + t + ' / ' + await hintsNow() + ' / 점선 ' + ghosts);
+  t = await press();
+  if (!/더 줄 힌트가 없어요/.test(t) || await hintsNow() !== 2) throw new Error('힌트를 다 쓴 뒤: ' + t);
+  // 점선 자리에 짝을 놓으면 풀림
+  const g = await p.evaluate(() => { const r = [...document.querySelectorAll('#stage .hint-ghost')].map((e) => ({ x: +e.getAttribute('x'), y: +e.getAttribute('y') })); return r; });
+  const s = await G(p).st(), L = await G(p).L();
+  const bi = s.pieces.findIndex((x) => x.answer && x.loc !== 'board') >= 0 ? s.pieces.findIndex((x) => x.answer && x.loc !== 'board') : s.pieces.findIndex((x, i) => x.answer && i !== s.pieces.findIndex((y) => y.answer && y.loc === 'board'));
+  const minX = Math.min(...g.map((c) => c.x)), minY = Math.min(...g.map((c) => c.y));
+  const gx = (minX - 2 - L.board.x) / L.S, gy = (minY - 2 - L.board.y) / L.S;
+  const cells = s.pieces[bi].cells, mx = Math.min(...cells.map((c) => c[0])), my = Math.min(...cells.map((c) => c[1]));
+  await drag(p, bi, cells[0], gx - mx, gy - my); // 조각의 왼쪽 위를 점선의 왼쪽 위에
+  await p.click('#btn-check'); await sleep(1500);
+  if (await p.textContent('#result-title') !== '대칭 완성') throw new Error('점선 자리에 놓았는데 정답이 아님: ' + await p.textContent('#toast'));
+  // 힌트가 모자라면 웹은 대기 안내
+  await start(p, base, lv, { hints: '2' });
+  await press(); await press();             // 가짜(1) + 대칭축(1) → 0개
+  t = await press();
+  if (!/방향 힌트는 2개 필요해요/.test(t)) throw new Error('모자랄 때 안내: ' + t);
 });
 
 it('시간 초과 → 다시 도전은 같은 문제', async ({ phone, base }) => {

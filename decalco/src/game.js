@@ -129,6 +129,7 @@
         color: cfg.sameColor ? SAME_COLOR : COLORS[i], loc: 'tray', x: 0, y: 0, gone: false,
       })),
       selected: null, wrong: 0, hintUsed: false, done: false,
+      hint: { decoy: false, axis: false, orient: false, spot: false }, // 이 문제에서 쓴 힌트 단계
       startedAt: Date.now(), timeLeft: cfg.time, paused: false,
       tutorial: !!opts.practice || (level === 1 && (opts.tutorial || !store.get('tutorial', false))),
       practice: opts.practice || 0,
@@ -197,8 +198,10 @@
       el('rect', { class: 'slot', x: s.x, y: s.y, width: s.w, height: s.h, rx: 12 }, bg);
       el('text', { class: 'slot-num', x: s.x + 9, y: s.y + 17 }, bg).textContent = i + 1; // 키보드 모드에서만 보임
     });
+    L.hintUnder = el('g', {}, stage); // 자리 점선 (조각 아래)
     L.axisLayer = el('g', {}, stage);
     L.pieceLayer = el('g', {}, stage);
+    L.hintOver = el('g', {}, stage);  // 대칭축 (조각 위)
     for (const p of st.pieces) {
       p.wrap = el('g', { class: 'piece-wrap' }, L.pieceLayer); // 흔들기 모션용 (픽셀 단위)
       p.g = el('g', { class: 'piece' }, p.wrap);
@@ -612,57 +615,140 @@
     });
   }
 
-  // ---------- 힌트 ----------
+  // ---------- 힌트 (단계형) ----------
+  // 같은 문제에서 누를 때마다 더 강한 힌트: 가짜 치우기(가짜가 있을 때) → 대칭축 → 방향 → 자리.
+  // 소모 개수는 HINT_COST. 보스와 연습에서는 못 쓴다. 한 번 보여 준 축·자리는 그 문제 동안 조각을 따라 남는다.
+  const HINT_COST = { decoy: 1, axis: 1, orient: 2, spot: 3 };
+  const HINT_NAME = { decoy: '가짜 치우기', axis: '대칭축', orient: '방향', spot: '자리' };
   const hints = () => store.get('hints', 2); // 처음엔 2개
-  const noWrongPieces = () => st && st.pieces.every((p) => p.answer); // 입문 챕터: 가짜 조각이 없음
   const adsAvailable = () => !!(window.Ads && window.Ads.available());
-  // 웹(광고 없음): 힌트가 0개가 되면 FREE_HINT_MIN 분 뒤 무료 힌트 1개. 앱은 광고로 받는다
-  const FREE_HINT_MIN = 10;
+  // 웹(광고 없음): 힌트가 FREE_HINT_CAP 개보다 적으면 FREE_HINT_MIN 분마다 1개씩 찬다. 앱은 광고로 받는다
+  const FREE_HINT_MIN = 10, FREE_HINT_CAP = HINT_COST.spot;
   function freeHintLeftMs() {
     let at = store.get('freeHintAt', 0);
     if (!at) { at = Date.now() + FREE_HINT_MIN * 60000; store.set('freeHintAt', at); }
     return Math.max(0, at - Date.now());
   }
   function maybeGrantFreeHint() {
-    if (adsAvailable() || hints() > 0 || freeHintLeftMs() > 0) return false;
-    store.set('hints', 1);
-    store.set('freeHintAt', 0);
+    if (adsAvailable() || hints() >= FREE_HINT_CAP || freeHintLeftMs() > 0) return false;
+    store.set('hints', hints() + 1);
+    store.set('freeHintAt', hints() < FREE_HINT_CAP ? Date.now() + FREE_HINT_MIN * 60000 : 0);
     updateHint();
     toast('기다려 줘서 고마워요! 무료 힌트 1개가 생겼어요', 2200);
     return true;
   }
+  const hintOff = () => !!(st && (st.cfg.boss || st.practice));
   function updateHint() {
     $('hint-count').textContent = hints() > 0 ? hints() : (adsAvailable() ? '+' : '0');
-    $('btn-hint').disabled = !!(st && (st.cfg.boss || st.practice || noWrongPieces()));
+    $('btn-hint').disabled = hintOff();
   }
+
+  // 정답 두 조각: 판 위에 있는 쪽을 기준(anchor), 다른 쪽을 짝(partner)으로
+  function hintPair() {
+    const ans = st.pieces.filter((p) => p.answer);
+    const anchor = ans.find((p) => p.loc === 'board') || ans[0];
+    return { anchor, partner: ans.find((p) => p !== anchor) };
+  }
+  // 짝을 어떤 방향으로, 기준에서 어디에 두면 대칭이 되는지. 지금 방향이 맞으면 그대로를 먼저 고른다
+  function hintSolution(a, b) {
+    const opts = [b.cells];
+    if (st.cfg.rotate) { let c = b.cells; for (let i = 0; i < 3; i++) { c = P.rotate(c); opts.push(c); } }
+    if (st.cfg.flip) { let c = P.flip(b.cells); for (let i = 0; i < 4; i++) { opts.push(c); c = P.rotate(c); } }
+    for (const o of opts) {
+      const sa = P.size(a.cells), sb = P.size(o);
+      for (let dy = -sb.h; dy <= sa.h; dy++) for (let dx = -sb.w; dx <= sa.w; dx++) {
+        const r = P.combine(a.cells, o, dx, dy);
+        if (!r.overlap && r.touching) { const ax = P.symmetryAxes(r.cells); if (ax.length) return { cells: P.normalize(o), dx, dy, combined: r.cells, axis: ax[0], same: P.canon(o) === P.canon(b.cells) }; }
+      }
+    }
+    return null;
+  }
+  function nextHintStep() {
+    const h = st.hint;
+    if (!h.decoy && st.pieces.some((p) => !p.answer && !p.gone)) return 'decoy';
+    if (!h.axis) return 'axis';
+    const { anchor, partner } = hintPair(), sol = hintSolution(anchor, partner);
+    if (!h.orient && !h.spot && sol && !sol.same) return 'orient';
+    if (!h.spot) return 'spot';
+    return null;
+  }
+  function putOnBoard(p) { // 기준 조각이 판에 없으면 올려 둔다 (축·자리를 그 옆에 보여 주려고)
+    if (p.loc === 'board') return;
+    const spot = boardSpotFor(p);
+    p.loc = 'board'; p.x = spot.x; p.y = spot.y;
+    L.pieceLayer.appendChild(p.wrap);
+    placeOnBoard(p, 4, true);
+    updateLabel();
+  }
+  function orientPartner(partner, sol) {
+    if (sol.same) return;
+    partner.cells = sol.cells;
+    drawPiece(partner);
+    setVis(partner, targetFor(partner));
+    partner.g.classList.remove('hint-flash'); void partner.g.getBBox(); partner.g.classList.add('hint-flash');
+    if (partner.loc === 'board') setTimeout(() => { if (st && !st.done && partner.loc === 'board') { placeOnBoard(partner, 2.5, true); coachUpdate(); } }, 160);
+  }
+
   function useHint() {
     if (!st || st.done) return;
     if (st.cfg.boss) return toast('보스 문제는 힌트를 쓸 수 없어요');
-    if (noWrongPieces()) return toast('이 단계는 힌트가 필요 없어요');
-    const wrong = st.pieces.filter((p) => !p.answer && !p.gone);
-    if (!wrong.length) return toast('남은 오답 조각이 없어요');
-    if (hints() <= 0) {
-      if (adsAvailable()) return offerAdHint();
-      if (maybeGrantFreeHint()) return useHint();
-      return toast('무료 힌트까지 ' + Math.ceil(freeHintLeftMs() / 60000) + '분 남았어요. 별 3개로 깨도 생겨요', 2600);
+    if (st.practice) return toast('연습에서는 힌트를 쓸 수 없어요');
+    const step = nextHintStep();
+    if (!step) return toast('더 줄 힌트가 없어요. 점선 자리에 짝 조각을 놓아 보세요', 2400);
+    const cost = HINT_COST[step];
+    if (hints() < cost) {
+      if (adsAvailable()) return offerAdHint(step, cost);
+      if (maybeGrantFreeHint() && hints() >= cost) return useHint();
+      return toast(`${HINT_NAME[step]} 힌트는 ${cost}개 필요해요 (지금 ${hints()}개). 무료 힌트까지 ${Math.ceil(freeHintLeftMs() / 60000)}분`, 2800);
     }
-    const p = wrong[0];
-    p.gone = true;
-    p.g.classList.add('gone');
-    if (st.selected === p) select(null);
+    store.set('hints', hints() - cost);
+    if (!adsAvailable() && hints() < FREE_HINT_CAP && !store.get('freeHintAt', 0)) store.set('freeHintAt', Date.now() + FREE_HINT_MIN * 60000);
     st.hintUsed = true;
-    store.set('hints', hints() - 1);
-    if (hints() <= 0 && !adsAvailable()) store.set('freeHintAt', Date.now() + FREE_HINT_MIN * 60000); // 웹: 지금부터 무료 힌트 대기
+    st.hint[step] = true;
+    const { anchor, partner } = hintPair();
+    if (step === 'decoy') {
+      const p = st.pieces.find((q) => !q.answer && !q.gone);
+      p.gone = true;
+      p.g.classList.add('gone');
+      if (st.selected === p) select(null);
+      toast('가짜 조각 하나를 치웠어요 (힌트 1개)');
+    } else {
+      putOnBoard(anchor);
+      const sol = hintSolution(anchor, partner);
+      if (step === 'orient') { orientPartner(partner, sol); toast('짝 조각 방향을 맞췄어요 (힌트 2개)'); }
+      if (step === 'axis') toast('접히는 선은 여기예요 (힌트 1개)');
+      if (step === 'spot') { if (sol) orientPartner(partner, sol); st.hint.orient = true; toast('점선 자리에 짝 조각을 놓아 보세요 (힌트 3개)', 2400); }
+    }
+    sfx('hint');
     updateHint();
     updateLabel();
     coachUpdate();
-    sfx('hint');
-    toast('오답 조각 하나를 치웠어요');
   }
 
-  // 힌트가 없을 때: 광고 보고 힌트 받기 카드
-  function offerAdHint() {
+  // 보여 준 대칭축·자리 점선을 기준 조각 위치에 맞춰 다시 그린다 (coachUpdate 마다)
+  function drawHints() {
+    if (!L || !L.hintUnder) return;
+    L.hintUnder.innerHTML = ''; L.hintOver.innerHTML = '';
+    if (!st || st.done || !st.hint || !(st.hint.axis || st.hint.spot)) return;
+    const { anchor, partner } = hintPair();
+    if (anchor.loc !== 'board') return;
+    const sol = hintSolution(anchor, partner);
+    if (!sol) return;
+    const S = L.S, ox = L.board.x + anchor.x * S, oy = L.board.y + anchor.y * S;
+    if (st.hint.spot) for (const [x, y] of sol.cells) {
+      el('rect', { class: 'hint-ghost', x: ox + (x + sol.dx) * S + 2, y: oy + (y + sol.dy) * S + 2, width: S - 4, height: S - 4, rx: 4 }, L.hintUnder);
+    }
+    if (st.hint.axis) {
+      const [x1, y1, x2, y2] = axisEnds(sol.combined, sol.axis);
+      el('line', { class: 'hint-axis', x1: ox + x1 * S, y1: oy + y1 * S, x2: ox + x2 * S, y2: oy + y2 * S }, L.hintOver);
+    }
+  }
+
+  // 힌트가 모자랄 때: 광고 보고 힌트 받기 카드 (앱)
+  function offerAdHint(step, cost) {
     pauseClock();
+    $('adoffer-title').textContent = hints() > 0 ? '힌트가 모자라요' : '힌트가 없어요';
+    $('adoffer-text').textContent = `다음 힌트(${HINT_NAME[step]})는 ${cost}개 필요해요. 지금 ${hints()}개. 짧은 광고를 끝까지 보면 힌트 1개를 받아요.`;
     $('adoffer').classList.add('show');
   }
   function closeAdOffer() {
@@ -676,7 +762,9 @@
     watchAd(() => {
       store.set('hints', Math.min(MAX_HINTS, hints() + 1));
       updateHint();
-      useHint();
+      const step = nextHintStep();
+      if (step && hints() >= HINT_COST[step]) useHint();
+      else if (step) toast(`힌트 1개를 받았어요. ${HINT_NAME[step]} 힌트까지 ${HINT_COST[step] - hints()}개 더 필요해요`, 2600);
     });
   };
 
@@ -737,6 +825,7 @@
   }
 
   function coachUpdate() {
+    drawHints();
     $('btn-check').classList.remove('pulse');
     if (!st || !st.tutorial || st.done || st.paused || !$('game').classList.contains('active')) return coachSet(null);
     const on = boardPieces();
