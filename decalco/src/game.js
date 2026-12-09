@@ -134,6 +134,7 @@
       tutorial: !!opts.practice || (level === 1 && (opts.tutorial || !store.get('tutorial', false))),
       practice: opts.practice || 0,
     };
+    track('level_start');
     $('level-label').textContent = st.practice ? '연습 · ' + PRACTICE_NAMES[st.practice] : levelName(level) + (cfg.boss ? ' 보스' : '');
     $('btn-rotate').disabled = !cfg.rotate;
     $('btn-flip').disabled = !cfg.flip;
@@ -458,6 +459,13 @@
     }[axis];
   }
 
+  // 플레이 통계 (앱만, src/analytics.js). 연습 문제는 보내지 않는다
+  function track(name, extra) {
+    if (!window.Analytics || !st || st.practice) return;
+    const ch = Math.ceil(st.level / 20);
+    window.Analytics.log(name, Object.assign({ level: st.level, chapter: ch > 5 ? 6 : ch, pieces: st.pieces.length }, extra || {}));
+  }
+
   function win(a, b, cells, axis) {
     st.done = true;
     stopTimer();
@@ -486,6 +494,7 @@
     store.set('level', Math.max(store.get('level', 1), st.level + 1));
     // 별 3개면 힌트 +1 (1챕터부터)
     if (count === 3) store.set('hints', Math.min(MAX_HINTS, hints() + 1));
+    track('level_clear', { stars: count, seconds: Math.round(elapsed), wrong: st.wrong, hints_spent: st.hintSpent || 0 });
 
     const notes = [st.wrong === 0 ? '첫 시도' : '오답 ' + st.wrong + '번',
       Math.round(elapsed) + '초', st.hintUsed ? '힌트 사용' : '힌트 없음'];
@@ -598,6 +607,7 @@
     st.done = true;
     stopTimer();
     sfx('timeup');
+    track('level_timeup', { wrong: st.wrong, hints_spent: st.hintSpent || 0 });
     showResult({ title: '시간 초과', detail: '같은 문제로 다시 도전해요', next: false });
   }
 
@@ -719,6 +729,8 @@
     if (!adsAvailable() && hints() < FREE_HINT_CAP && !store.get('freeHintAt', 0)) store.set('freeHintAt', Date.now() + FREE_HINT_MIN * 60000);
     st.hintUsed = true;
     st.hint[step] = true;
+    st.hintSpent = (st.hintSpent || 0) + cost;
+    track('hint_use', { step, cost });
     const { anchor, partner } = hintPair();
     if (step === 'decoy') {
       const p = st.pieces.find((q) => !q.answer && !q.gone);
@@ -796,7 +808,7 @@
     const step = nextHintStep();
     if (!step) return;
     const need = HINT_COST[step];
-    watchAds(need, step, () => { store.set('hints', Math.min(MAX_HINTS, hints() + 1)); updateHint(); }, () => { if (hints() >= HINT_COST[step]) useHint(); });
+    watchAds(need, step, (got) => { store.set('hints', Math.min(MAX_HINTS, hints() + 1)); updateHint(); track('ad_reward', { step, nth: got, of: need }); }, () => { if (hints() >= HINT_COST[step]) useHint(); });
   };
 
   // ---------- 기타 ----------

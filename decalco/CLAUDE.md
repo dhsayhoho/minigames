@@ -9,6 +9,7 @@
 | `src/puzzle.js` | 퍼즐 생성·판정. 화면과 무관, node에서 바로 require. `puzzleFor(level)`, `practicePuzzle(ch)`, `levelConfig(level)` |
 | `src/game.js` | 화면·조작(터치/마우스/키보드)·판정·별·힌트·타이머·튜토리얼·연습·뒤로가기 |
 | `src/ads.js` | 보상형 광고 (앱: AdMob, 웹: 없음, `?testads`: 가짜) |
+| `src/analytics.js` | 플레이 통계 (앱만, Firebase 애널리틱스: level_start/level_clear/level_timeup/hint_use/ad_reward). 웹은 안 보냄. 연습은 안 보냄 |
 | `src/sound.js` | 효과음 (Web Audio 합성, 파일 없음) |
 | `web/` | 웹 전용: manifest, 서비스 워커(`sw.js`), 설치 버튼(`pwa.js`), 아이콘 |
 | `scripts/build-web.js` | 앱용 `www/` / 웹용 `dist-web/` 빌드 |
@@ -29,4 +30,5 @@
 - 퍼즐 생성 방식을 바꾸면 모든 단계 문제가 바뀐다. 그럴 땐 `game.js`의 저장 키 `shapes.v2` 숫자를 올리고, 사용자에게 "이미 깬 단계도 문제가 바뀐다"고 알린다.
 - 연습 문제(`PRACTICE` in puzzle.js)는 생성기로 고른 고정 데이터. 생성기를 바꿔도 그대로 둔다.
 - 웹 빌드의 캐시 이름은 `decalco-`로 시작. `/mirror-puzzle/`(옛 주소)는 홈페이지 저장소에서 새 주소로 보내는 용도로만 남아 있다.
+- `android/app/google-services.json`은 Firebase 연결 파일(프로젝트 `minigames`). 비밀 키가 아니라 저장소에 둔다. 통계에 보내는 항목을 바꾸면 개인정보처리방침과 `docs/google-play.md` 데이터 보안 답변도 고친다.
 - 화면을 바꿀 때 e2e가 쓰는 id(`btn-start`, `btn-check`, `btn-hint`, `btn-next`, `btn-howto`, `howto-list`, `intro`, `overlay`, `adoffer` 등)를 지우거나 바꾸면 `test/e2e/run.js`도 고친다.

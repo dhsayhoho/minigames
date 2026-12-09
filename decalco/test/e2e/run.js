@@ -222,6 +222,7 @@ it('웹 힌트: 광고 없음, 기다리면 무료 힌트, ?testads 일 때만 �
   await start(p, base, 30, { hints: '0' });
   await p.click('#btn-hint'); await sleep(200);
   if (await p.evaluate(() => document.getElementById('adoffer').classList.contains('show'))) throw new Error('웹에서 광고 제안이 뜸');
+  if (await p.evaluate(() => window.Analytics.enabled)) throw new Error('웹에서 통계가 켜짐');
   const wait = await p.textContent('#toast');
   if (!/무료 힌트까지 \d+분/.test(wait)) throw new Error('무료 힌트 대기 안내 없음: ' + wait);
   // 기다린 시간이 지났다고 치고 다시 누르면 무료 힌트로 가짜 조각이 치워진다
@@ -252,7 +253,8 @@ it('앱 광고 흐름 (가짜 AdMob): 동의 → 미리 받기 → 보상, 힌�
       showRewardVideoAd: async () => { calls.push(['showRewardVideoAd']); setTimeout(() => { (L.onRewardedVideoAdReward || []).forEach((f) => f({})); (L.onRewardedVideoAdDismissed || []).forEach((f) => f()); }, 200); return {}; },
       addListener: (ev, fn) => { (L[ev] = L[ev] || []).push(fn); return { remove: async () => {} }; },
     };
-    window.Capacitor = { isNativePlatform: () => true, Plugins: { AdMob, App: { addListener: () => {}, exitApp: () => {} } } };
+    window.Capacitor = { isNativePlatform: () => true, Plugins: { AdMob, FirebaseAnalytics: { logEvent: async (o) => { window.__events.push(o); } }, App: { addListener: () => {}, exitApp: () => {} } } };
+    window.__events = [];
   });
   const p = await ctx.newPage();
   await start(p, base, 30, { hints: '0' });
@@ -263,6 +265,12 @@ it('앱 광고 흐름 (가짜 AdMob): 동의 → 미리 받기 → 보상, 힌�
   if (init.tagForChildDirectedTreatment !== false || init.maxAdContentRating !== 'ParentalGuidance') throw new Error('13세 이상 광고 설정이 다름');
   await p.click('#btn-hint'); await sleep(150); await p.click('#btn-ad-hint'); await sleep(800);
   if ((await G(p).st()).pieces.filter((x) => x.gone).length !== 1) throw new Error('보상 후 조각이 안 치워짐');
+  // 통계(Firebase): 단계 시작·광고 보상·힌트 사용이 기록된다
+  const ev = await p.evaluate(() => window.__events.map((e) => e.name + ':' + (e.params.step || e.params.level)));
+  for (const want of ['level_start:30', 'ad_reward:decoy', 'hint_use:decoy']) if (!ev.includes(want)) throw new Error('통계 안 보냄: ' + want + ' / ' + ev);
+  if ((await solve(p)) !== '대칭 완성') throw new Error('30단계 못 풂');
+  const clear = await p.evaluate(() => window.__events.find((e) => e.name === 'level_clear'));
+  if (!clear || clear.params.level !== 30 || clear.params.stars !== 2 || clear.params.hints_spent !== 1 || clear.params.chapter !== 2) throw new Error('level_clear 기록: ' + JSON.stringify(clear));
   // 3개짜리(자리) 힌트가 모자라면 1개가 있어도: 버튼에 '광고 3번', 한 번 누르면 광고 3편(+3)을 이어서 보고 바로 자리 힌트
   await start(p, base, 3, { hints: '2' });                  // 조각 2개, 1챕터(방향 단계 없음)
   await p.click('#btn-hint'); await sleep(300);            // 대칭축(1) → 1개
