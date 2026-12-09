@@ -139,9 +139,9 @@ it('같은 단계는 다시 열어도 같은 문제', async ({ phone, base }) =>
   if (a !== await sig(p)) throw new Error('새로고침 후 문제가 바뀜');
 });
 
-it('챕터별 조각 수와 힌트 버튼', async ({ phone, base }) => {
+it('챕터 안 조각 수(2→3→4)와 힌트 버튼', async ({ phone, base }) => {
   const p = await phone();
-  for (const [lv, n, hintOff] of [[3, 2, true], [23, 3, false], [43, 4, false], [40, 3, true]]) {
+  for (const [lv, n, hintOff] of [[3, 2, true], [10, 3, false], [18, 4, false], [23, 2, true], [30, 3, false], [40, 4, true], [95, 4, false]]) {
     await start(p, base, lv);
     const s = await G(p).st();
     if (s.pieces.length !== n) throw new Error(`${lv}단계 조각 ${s.pieces.length}개 (기대 ${n})`);
@@ -164,10 +164,10 @@ it('시간 초과 → 다시 도전은 같은 문제', async ({ phone, base }) =
 
 it('웹 힌트: 광고 없음, ?testads 일 때만 가짜 광고', async ({ phone, base }) => {
   const p = await phone();
-  await start(p, base, 22, { hints: '0' });
+  await start(p, base, 30, { hints: '0' });
   await p.click('#btn-hint'); await sleep(200);
   if (await p.evaluate(() => document.getElementById('adoffer').classList.contains('show'))) throw new Error('웹에서 광고 제안이 뜸');
-  await p.goto(base + '?e2e&testads'); await p.click('#btn-start'); await sleep(300);
+  await p.goto(base + '?e2e&testads'); await p.click('#btn-start'); await sleep(300); await closeCards(p);
   await p.click('#btn-hint'); await sleep(200);
   await p.click('#btn-ad-hint'); await sleep(3300);
   await p.click('.fake-ad .primary'); await sleep(300);
@@ -191,7 +191,7 @@ it('앱 광고 흐름 (가짜 AdMob): 동의 → 미리 받기 → 보상', asyn
     window.Capacitor = { isNativePlatform: () => true, Plugins: { AdMob, App: { addListener: () => {}, exitApp: () => {} } } };
   });
   const p = await ctx.newPage();
-  await start(p, base, 22, { hints: '0' });
+  await start(p, base, 30, { hints: '0' });
   await sleep(800);
   const names = await p.evaluate(() => window.__calls.map((c) => c[0]));
   for (const n of ['initialize', 'requestConsentInfo', 'showConsentForm', 'prepareRewardVideoAd']) if (!names.includes(n)) throw new Error('호출 안 됨: ' + n);

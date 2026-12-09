@@ -234,8 +234,8 @@
       5: { n: 6, min: 14, max: 18, axes: ['v', 'h', 'd', 'a'], rotate: true, flip: true, wrong: 'near', sameColor: true, time: 60 },
     }[chapter];
     const cfg = Object.assign({ level, chapter, step, boss }, base);
-    // 조각 수: 입문은 정답 2개만, 회전 챕터는 가짜 1개, 그 뒤로는 가짜 2개
-    cfg.pieces = chapter === 1 ? 2 : chapter === 2 ? 3 : 4;
+    // 조각 수: 챕터마다 2개(정답만) → 3개(가짜 1) → 4개(가짜 2)로 늘어난다. 보스와 무한 모드는 4개
+    cfg.pieces = level > 100 || boss ? 4 : step < 6 ? 2 : step < 13 ? 3 : 4;
     if (chapter === 1 && step < 5) cfg.min = 6, cfg.max = 9;
     if (boss) { cfg.min += 2; cfg.max += 2; cfg.wrong = 'near'; if (cfg.time) cfg.time = 45; }
     if (extra) { cfg.n = Math.min(8, 6 + extra); cfg.min += extra * 2; cfg.max += extra * 2; }

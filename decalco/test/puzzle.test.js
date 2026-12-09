@@ -12,7 +12,8 @@ const P = fresh();
 // npm run test:full 이면 1~620 (Windows에서도 되도록 환경변수 대신 npm 스크립트 이름으로 구분)
 const MAX = process.env.FULL || process.env.npm_lifecycle_event === 'test:full' ? 620 : 200;
 const modeOf = (cfg) => (cfg.flip ? 'flip' : cfg.rotate ? 'rotate' : 'none');
-const expectedPieces = (chapter) => (chapter === 1 ? 2 : chapter === 2 ? 3 : 4);
+// 챕터마다 1~6단계 2개, 7~13단계 3개, 14~20단계 4개. 보스(20단계)와 무한 모드는 4개
+const expectedPieces = (level) => { const step = (level - 1) % 20; return level > 100 || step === 19 ? 4 : step < 6 ? 2 : step < 13 ? 3 : 4; };
 
 // 1~MAX 단계를 한 번씩 만들어 둔다 (테스트끼리 같이 씀)
 const levels = [];
@@ -36,9 +37,9 @@ test('정답 조합은 하나뿐이다 (가짜 조각이 들어간 조합으로�
   }
 });
 
-test('조각 수: 챕터1 2개, 챕터2 3개, 챕터3부터 4개', () => {
+test('조각 수: 챕터마다 2개 → 3개 → 4개 (보스·무한은 4개)', () => {
   for (const { lv, puzzle } of levels) {
-    assert.equal(puzzle.pieces.length, expectedPieces(puzzle.cfg.chapter), `${lv}단계 조각 수`);
+    assert.equal(puzzle.pieces.length, expectedPieces(lv), `${lv}단계 조각 수`);
   }
 });
 
@@ -101,7 +102,7 @@ test('게임 방법 연습 문제: 풀 수 있고, 그 챕터의 기술이 꼭 �
   };
   for (const ch of [1, 2, 3, 4, 5]) {
     const g = P.practicePuzzle(ch), mode = modeOf(g.cfg), ps = g.pieces, ans = ps.filter((p) => p.answer);
-    assert.equal(ps.length, expectedPieces(ch === 5 ? 3 : ch), `연습 ${ch} 조각 수`);
+    assert.equal(ps.length, [0, 2, 3, 4, 4, 4][ch], `연습 ${ch} 조각 수`);
     assert.ok(P.canFormSymmetric(ans[0].cells, ans[1].cells, mode), `연습 ${ch} 풀 수 없음`);
     for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++)
       if (!(ps[i].answer && ps[j].answer)) assert.ok(!P.canFormSymmetric(ps[i].cells, ps[j].cells, mode), `연습 ${ch} 정답 외 조합`);
