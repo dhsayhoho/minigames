@@ -263,9 +263,9 @@ it('앱 광고 흐름 (가짜 AdMob): 동의 → 미리 받기 → 보상, 모�
   if (init.tagForChildDirectedTreatment !== false || init.maxAdContentRating !== 'ParentalGuidance') throw new Error('13세 이상 광고 설정이 다름');
   await p.click('#btn-hint'); await sleep(150); await p.click('#btn-ad-hint'); await sleep(800);
   if ((await G(p).st()).pieces.filter((x) => x.gone).length !== 1) throw new Error('보상 후 조각이 안 치워짐');
-  // 3개짜리(자리) 힌트가 모자라면: 버튼에 '광고 3번', 한 번 누르면 광고 3편을 이어서 보고 바로 자리 힌트
-  await start(p, base, 3, { hints: '1' });                  // 조각 2개, 1챕터(방향 단계 없음)
-  await p.click('#btn-hint'); await sleep(300);            // 대칭축(1) → 0개
+  // 3개짜리(자리) 힌트가 모자라면 1개가 있어도: 버튼에 '광고 3번', 한 번 누르면 광고 3편(+3)을 이어서 보고 바로 자리 힌트
+  await start(p, base, 3, { hints: '2' });                  // 조각 2개, 1챕터(방향 단계 없음)
+  await p.click('#btn-hint'); await sleep(300);            // 대칭축(1) → 1개
   await p.click('#btn-hint'); await sleep(300);            // 자리(3) 필요
   const label = await p.textContent('#btn-ad-hint');
   if (!/광고 3번/.test(label)) throw new Error('광고 횟수 표시: ' + label);
@@ -275,7 +275,7 @@ it('앱 광고 흐름 (가짜 AdMob): 동의 → 미리 받기 → 보상, 모�
   const shown = (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'showRewardVideoAd').length)) - before;
   if (shown !== 3) throw new Error('이어서 본 광고 수 ' + shown);
   if (!(await p.evaluate(() => document.querySelectorAll('#stage .hint-ghost').length))) throw new Error('광고 3편 뒤 자리 힌트가 안 나옴');
-  if (await p.evaluate(() => localStorage.getItem('mirror.hints')) !== '0') throw new Error('광고 3편 뒤 남은 힌트가 0이 아님');
+  if (await p.evaluate(() => localStorage.getItem('mirror.hints')) !== '1') throw new Error('광고 3편 뒤 남은 힌트가 1이 아님 (1 + 3 - 3)');
   await ctx.close();
 });
 
