@@ -26,6 +26,13 @@
 | `npm run release:web` | 검사 → 웹 빌드 → 홈페이지 저장소 `decalco/`에 복사 |
 | `npm run sync` / `npm run open` | 안드로이드 프로젝트에 반영 / Android Studio 열기 |
 
+웹 배포는 `release:web` 하나뿐이다 (검사 없는 배포 명령은 없앴다).
+
+## 자동으로 막는 장치
+- **Claude Stop 훅** (`.claude/settings.json` → `.claude/hooks/stop-check.js`): 게임 폴더가 바뀐 채로 작업을 끝내려 하면 `npm test`. 실패하면 끝내지 못한다. 규칙을 일부러 바꾼 거면 테스트와 decisions.md를 같이 고친다.
+- **푸시 전 검사** (`.githooks/pre-push`): 게임 폴더에서 `npm install` 하면 `core.hooksPath`가 자동으로 잡힌다. 실패하면 푸시가 멈춘다. `--no-verify`는 사용자가 원할 때만.
+- **CI**: 검사를 통과해야 테스트 APK가 나온다.
+
 ## 절대 규칙
 - **웹 버전에는 광고가 없다.** 광고는 앱(AdMob 보상형, 힌트 받기)에만.
 - 스토어·화면 문구에 **"IQ가 오른다" 같은 효능 주장 금지** (근거 없음, 정책·표시광고법 위반 소지).

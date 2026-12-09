@@ -23,3 +23,4 @@
 | 2026-12-05 | 저작권 표시(All rights reserved), 오픈소스 고지는 미정 | 공개 저장소지만 이용 허락은 아님 |
 | 2026-12-09 | 이름 "데칼코 - 두뇌 미러 퍼즐"(Decalco), 앱 ID `com.dhsayhoho.decalco`, 웹 `/decalco/` | 구글 플레이에 "Mirror Puzzle - Brain Game"이 이미 있음. "미러 퍼즐"은 설명적이라 상표 등록도 어려움. "IQ"는 효능 오해 소지 |
 | 2026-12-09 | 가벼운 하네스: CLAUDE.md, npm test, test:e2e, CI에서 검사 통과해야 APK | PC·모바일 여러 세션이 같은 규칙을 지키고, 회귀를 자동으로 잡으려고 |
+| 2026-12-09 | 강제 장치 추가: Claude Stop 훅, 푸시 전 검사, 검사 없는 `publish:web` 삭제 | 지침에만 적어 두면 깜빡할 수 있어서, 실패하면 아예 못 끝내고 못 푸시하게 |

@@ -26,7 +26,7 @@ AI 에이전트(Claude Code 등)로 작업할 때의 지침은 [CLAUDE.md](CLAUD
 게임 코드 저장소(이 저장소)는 웹 페이지로 공개하지 않는다. 스토어에 필요한 웹 주소는 모두 개발자 홈페이지 저장소 `dhsayhoho.github.io`에 둔다.
 - 홈페이지: https://dhsayhoho.github.io
 - 게임별 개인정보처리방침: `https://dhsayhoho.github.io/<게임>/privacy.html`
-- 게임별 웹 버전: `https://dhsayhoho.github.io/<게임>/` (게임 폴더에서 `npm run publish:web`으로 복사)
+- 게임별 웹 버전: `https://dhsayhoho.github.io/<게임>/` (게임 폴더에서 `npm run release:web`으로 검사 후 복사)
 
 ## 저작권
 © 2026 dhsayhoho. All rights reserved. 저장소가 공개되어 있어도 이용 허락은 아니다. 자세한 내용은 [LICENSE](LICENSE).

@@ -1,0 +1,17 @@
+#!/bin/sh
+# 푸시 전에 게임별 퍼즐 검사(npm test). 실패하면 푸시를 멈춘다.
+# 정말 급할 때만: git push --no-verify  (CI 가 같은 검사를 다시 하니 깨진 APK 는 나가지 않는다)
+root=$(git rev-parse --show-toplevel) || exit 0
+status=0
+for t in "$root"/*/test; do
+  [ -d "$t" ] || continue
+  game=$(dirname "$t")
+  name=$(basename "$game")
+  echo "pre-push: $name 퍼즐 검사 중..."
+  if ! out=$(cd "$game" && node --test "test/*.test.js" 2>&1); then
+    echo "$out" | grep -E "^not ok|error:" | head -20
+    echo "pre-push: $name 검사 실패 → 푸시를 멈췄습니다."
+    status=1
+  fi
+done
+exit $status
