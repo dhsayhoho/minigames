@@ -239,7 +239,7 @@ it('웹 힌트: 광고 없음, 기다리면 무료 힌트, ?testads 일 때만 �
   if (gone !== 1) throw new Error('광고 보고 힌트를 받았는데 치워진 조각 ' + gone);
 });
 
-it('앱 광고 흐름 (가짜 AdMob): 동의 → 미리 받기 → 보상, 모자란 만큼 광고 이어 보기', async ({ browser, base }) => {
+it('앱 광고 흐름 (가짜 AdMob): 동의 → 미리 받기 → 보상, 힌트 개수만큼 광고(편마다 직접 누름)', async ({ browser, base }) => {
   const ctx = await browser.newContext({ ...PHONE });
   await ctx.addInitScript(() => {
     const calls = (window.__calls = []); const L = {};
@@ -269,13 +269,31 @@ it('앱 광고 흐름 (가짜 AdMob): 동의 → 미리 받기 → 보상, 모�
   await p.click('#btn-hint'); await sleep(300);            // 자리(3) 필요
   const label = await p.textContent('#btn-ad-hint');
   if (!/광고 3번/.test(label)) throw new Error('광고 횟수 표시: ' + label);
-  const before = await p.evaluate(() => window.__calls.filter((c) => c[0] === 'showRewardVideoAd').length);
+  const ads = () => p.evaluate(() => window.__calls.filter((c) => c[0] === 'showRewardVideoAd').length);
+  const before = await ads();
   await p.click('#btn-ad-hint');
+  // 한 편 끝나면 저절로 다음 광고가 나오지 않고, '다음 광고 보기'를 눌러야 한다
+  for (let k = 1; k <= 2; k++) {
+    await sleep(1200);
+    if ((await ads()) - before !== k) throw new Error(`${k}편 뒤 광고가 저절로 이어짐/안 나옴: ` + ((await ads()) - before));
+    const t = await p.textContent('#btn-ad-hint');
+    if (!(await p.isVisible('#adoffer')) || !t.includes(`다음 광고 보기 (${k + 1}/3)`)) throw new Error('다음 광고 카드: ' + t);
+    await p.click('#btn-ad-hint');
+  }
   for (let i = 0; i < 40 && !(await p.evaluate(() => document.querySelectorAll('#stage .hint-ghost').length)); i++) await sleep(250);
-  const shown = (await p.evaluate(() => window.__calls.filter((c) => c[0] === 'showRewardVideoAd').length)) - before;
-  if (shown !== 3) throw new Error('이어서 본 광고 수 ' + shown);
+  const shown = (await ads()) - before;
+  if (shown !== 3) throw new Error('본 광고 수 ' + shown);
   if (!(await p.evaluate(() => document.querySelectorAll('#stage .hint-ghost').length))) throw new Error('광고 3편 뒤 자리 힌트가 안 나옴');
   if (await p.evaluate(() => localStorage.getItem('mirror.hints')) !== '1') throw new Error('광고 3편 뒤 남은 힌트가 1이 아님 (1 + 3 - 3)');
+  // 1편 보고 '그만 보기': 받은 1개는 남고 힌트는 안 쓴다
+  await start(p, base, 3, { hints: '1' });
+  await p.click('#btn-hint'); await sleep(300);            // 대칭축 → 0개
+  await p.click('#btn-hint'); await sleep(300);
+  await p.click('#btn-ad-hint'); await sleep(1200);
+  await p.click('#btn-ad-cancel'); await sleep(300);
+  if (await p.isVisible('#adoffer')) throw new Error('그만 보기 뒤 카드가 남음');
+  if (await p.evaluate(() => localStorage.getItem('mirror.hints')) !== '1') throw new Error('그만 보기 뒤 받은 힌트가 1이 아님');
+  if (await p.evaluate(() => document.querySelectorAll('#stage .hint-ghost').length)) throw new Error('그만 봤는데 자리 힌트가 나옴');
   await ctx.close();
 });
 

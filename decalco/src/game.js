@@ -602,16 +602,17 @@
   }
 
   // 보상형 광고를 보고, 끝까지 보면 onReward 실행. 보는 동안 시계는 멈춘다
-  // 광고 n편을 이어서 본다. 한 편 볼 때마다 onEach(몇 번째), 다 보면 onDone. 중간에 닫으면 거기서 멈춘다
-  function watchAds(n, onEach, onDone) {
+  // 광고 n편을 본다. 한 편 볼 때마다 onEach(몇 번째). 다음 편은 사용자가 '다음 광고 보기'를 눌러야 시작한다
+  // (AdMob 정책: 보상형 광고는 편마다 사용자가 직접 고른다). 다 보면 onDone. 중간에 그만두면 받은 만큼만
+  function watchAds(n, step, onEach, onDone) {
     let got = 0;
-    const next = () => watchAd(() => {
+    const play = () => watchAd(() => {
       got++;
       onEach(got);
-      if (got < n) { toast(`광고 ${got}/${n} 완료. 이어서 다음 광고를 보여 줄게요`, 1500); setTimeout(next, 1600); }
+      if (got < n) offerNextAd(got, n, step, play);
       else onDone();
-    }, () => { if (got > 0 && got < n) toast(`광고 ${got}번 보고 힌트 ${got}개를 받았어요. 힌트가 모자라면 다시 눌러 주세요`, 2800); });
-    next();
+    }, () => { if (got > 0) toast(`광고 ${got}번 보고 힌트 ${got}개를 받았어요. 힌트가 모자라면 다시 눌러 주세요`, 2800); });
+    play();
   }
 
   function watchAd(onReward, onStop) {
@@ -765,21 +766,37 @@
     $('adoffer-text').textContent = `다음 힌트(${HINT_NAME[step]})는 ${cost}개 필요해요. 지금 ${hints()}개.` +
       (cost > 1 ? ` 광고 ${cost}편을 이어서 보면 힌트 ${cost}개를 받고 바로 써요.` : ' 짧은 광고를 끝까지 보면 힌트 1개를 받고 바로 써요.');
     $('btn-ad-hint').textContent = cost > 1 ? `▶ 광고 ${cost}번 보고 힌트 받기` : '▶ 광고 보고 힌트 받기';
+    $('btn-ad-cancel').textContent = '다음에';
+    adNext = null;
+    $('adoffer').classList.add('show');
+  }
+  // 광고 한 편을 다 본 뒤: 다음 광고를 볼지 사용자가 고른다
+  let adNext = null;
+  function offerNextAd(got, n, step, play) {
+    pauseClock();
+    adNext = play;
+    $('adoffer-title').textContent = `광고 ${got}/${n} 완료`;
+    $('adoffer-text').textContent = `힌트 ${got}개를 받았어요 (지금 ${hints()}개). ` +
+      `광고 ${n - got}편을 더 보면 ${HINT_NAME[step]} 힌트를 바로 써요.`;
+    $('btn-ad-hint').textContent = `▶ 다음 광고 보기 (${got + 1}/${n})`;
+    $('btn-ad-cancel').textContent = '그만 보기';
     $('adoffer').classList.add('show');
   }
   function closeAdOffer() {
     $('adoffer').classList.remove('show');
     resumeClock();
+    if (adNext) { adNext = null; toast(`받은 힌트는 남아 있어요 (지금 ${hints()}개)`, 2000); }
   }
   $('btn-ad-cancel').onclick = closeAdOffer;
   $('btn-ad-hint').onclick = () => {
     $('adoffer').classList.remove('show');
     resumeClock();
+    if (adNext) { const play = adNext; adNext = null; return play(); }
     // 그 힌트 개수만큼 광고를 이어서 보여 주고(1편당 +1), 다 보면 그 힌트를 바로 쓴다
     const step = nextHintStep();
     if (!step) return;
     const need = HINT_COST[step];
-    watchAds(need, () => { store.set('hints', Math.min(MAX_HINTS, hints() + 1)); updateHint(); }, () => { if (hints() >= HINT_COST[step]) useHint(); });
+    watchAds(need, step, () => { store.set('hints', Math.min(MAX_HINTS, hints() + 1)); updateHint(); }, () => { if (hints() >= HINT_COST[step]) useHint(); });
   };
 
   // ---------- 기타 ----------
