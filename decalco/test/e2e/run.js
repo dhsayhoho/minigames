@@ -203,6 +203,13 @@ it('단계형 힌트: 가짜 치우기(1, 가짜마다) → 대칭축(1) → 방
   await press(); await press();             // 가짜(1) + 대칭축(1) → 0개
   t = await press();
   if (!/방향 힌트는 2개 필요해요/.test(t)) throw new Error('모자랄 때 안내: ' + t);
+  // 3챕터(50단계): 대칭축 힌트는 이 챕터에서 배운 세로·가로 축으로 (대각선은 4챕터부터)
+  for (const lv of [50, 52, 57]) {
+    await start(p, base, lv, { hints: '9' });
+    for (let k = 0; k < 4 && !(await p.evaluate(() => document.querySelector('#stage .hint-axis'))); k++) { await p.click('#btn-hint'); await sleep(400); }
+    const ln = await p.evaluate(() => { const l = document.querySelector('#stage .hint-axis'); return ['x1', 'y1', 'x2', 'y2'].map((k) => +l.getAttribute(k)); });
+    if (Math.abs(ln[0] - ln[2]) > 1 && Math.abs(ln[1] - ln[3]) > 1) throw new Error(lv + '단계 힌트 축이 대각선');
+  }
 });
 
 it('시간 초과 → 다시 도전은 같은 문제', async ({ phone, base }) => {
@@ -408,7 +415,9 @@ it('웹 빌드(PWA): 설치 정보, 오프라인, 다른 페이지는 가로채�
 });
 
 // ---------- 실행 ----------
-(async () => {
+// 다른 스크립트(scripts/store-shots.js)가 도우미만 빌려 쓸 수 있게
+module.exports = { serve, G, start, solve, drag, pointOf, closeCards, sleep, ROOT };
+if (require.main === module) (async () => {
   const filter = process.argv.slice(2);
   const list = scenarios.filter((s) => !filter.length || filter.some((f) => s.name.includes(f)));
   // 웹 빌드를 만들어 /decalco/ 에 붙인다 (개인정보처리방침은 홈페이지 저장소에 있으니 시험용 한 장을 넣는다)

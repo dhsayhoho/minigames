@@ -79,7 +79,7 @@ Firebase 기준: https://firebase.google.com/docs/android/play-data-disclosure
 - 앱 이름, 짧은 설명, 자세한 설명: [store-listing.md](store-listing.md)
 - 앱 아이콘(512×512): `assets/play-icon-512.png`
 - 그래픽 이미지(1024×500): `assets/play-feature-1024x500.png`
-- 휴대전화 스크린샷(1080×1920, 2~8장): `assets/store/` 폴더
+- 휴대전화 스크린샷(1080×1920, 2~8장): `assets/store/` 폴더 (화면이 바뀌면 `node scripts/store-shots.js`로 다시 찍는다)
 - 카테고리: 게임 → **퍼즐**
 
 ## 6. 테스트 후 출시

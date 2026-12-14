@@ -678,14 +678,22 @@
     const opts = [b.cells];
     if (st.cfg.rotate) { let c = b.cells; for (let i = 0; i < 3; i++) { c = P.rotate(c); opts.push(c); } }
     if (st.cfg.flip) { let c = P.flip(b.cells); for (let i = 0; i < 4; i++) { opts.push(c); c = P.rotate(c); } }
+    // 이 챕터에서 배운 축(cfg.axes)으로 되는 자리를 먼저 보여 준다. 없을 때만 다른 축 (3챕터에 대각선이 먼저 나오지 않게)
+    let other = null;
     for (const o of opts) {
       const sa = P.size(a.cells), sb = P.size(o);
       for (let dy = -sb.h; dy <= sa.h; dy++) for (let dx = -sb.w; dx <= sa.w; dx++) {
         const r = P.combine(a.cells, o, dx, dy);
-        if (!r.overlap && r.touching) { const ax = P.symmetryAxes(r.cells); if (ax.length) return { cells: P.normalize(o), dx, dy, combined: r.cells, axis: ax[0], same: P.canon(o) === P.canon(b.cells) }; }
+        if (r.overlap || !r.touching) continue;
+        const ax = P.symmetryAxes(r.cells);
+        if (!ax.length) continue;
+        const good = ax.find((x) => st.cfg.axes.includes(x));
+        const sol = { cells: P.normalize(o), dx, dy, combined: r.cells, axis: good || ax[0], same: P.canon(o) === P.canon(b.cells) };
+        if (good) return sol;
+        if (!other) other = sol;
       }
     }
-    return null;
+    return other;
   }
   function nextHintStep() {
     const h = st.hint;
