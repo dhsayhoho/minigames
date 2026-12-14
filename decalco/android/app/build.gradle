@@ -7,7 +7,8 @@ android {
         applicationId "com.dhsayhoho.decalco"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        // 구글 플레이는 올릴 때마다 versionCode가 커져야 한다. GitHub Actions가 실행 번호를 넣어 준다 (PC 빌드는 1)
+        versionCode((System.getenv('VERSION_CODE') ?: '1').toInteger())
         versionName "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -19,6 +20,8 @@ android {
     // 테스트 빌드(debug)는 저장소에 넣어 둔 테스트 전용 키로 서명한다.
     // GitHub Actions는 빌드마다 새 컴퓨터를 써서, 이게 없으면 매번 키가 달라져 폰에서 업데이트 설치가 거부된다.
     // 이 키는 테스트용일 뿐이다. 구글 플레이에 올리는 release는 따로 만든 업로드 키로 서명하고, 그 키는 절대 저장소에 넣지 않는다.
+    // 플레이용(release)은 업로드 키로 서명한다. 키 파일과 비밀번호는 GitHub Secrets에서 환경 변수로만 들어온다.
+    def uploadStore = System.getenv('UPLOAD_KEYSTORE_FILE')
     signingConfigs {
         debug {
             storeFile file('test-debug.keystore')
@@ -26,12 +29,21 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (uploadStore) {
+            release {
+                storeFile file(uploadStore)
+                storePassword System.getenv('UPLOAD_KEYSTORE_PASSWORD')
+                keyAlias 'upload'
+                keyPassword System.getenv('UPLOAD_KEYSTORE_PASSWORD')
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
+            if (uploadStore) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

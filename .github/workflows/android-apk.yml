@@ -1,7 +1,9 @@
 # main에 푸시할 때마다 검사(test)를 돌리고, 통과하면 테스트용 APK를 만들어 Releases의 "test-build"에 올린다.
 # 폰에서 https://github.com/dhsayhoho/minigames/releases/tag/test-build 를 열어 APK를 받아 설치한다.
-# (디버그 서명이라 구글 플레이 업로드용은 아니다. 플레이용 AAB는 Android Studio에서 업로드 키로 만든다.)
-name: "데칼코: 검사 + 테스트 APK"
+# (디버그 서명이라 구글 플레이 업로드용은 아니다.)
+# 저장소 Secrets에 업로드 키(UPLOAD_KEYSTORE_B64, UPLOAD_KEYSTORE_PASSWORD)가 있으면 플레이용 AAB도 만들어
+# 비공개 초안 릴리스 "play-aab"(저장소 주인만 보임)에 올린다. 키가 없으면 그 단계는 건너뛴다.
+name: "데칼코: 검사 + 테스트 APK + 플레이 AAB"
 
 on:
   push:
@@ -50,6 +52,9 @@ jobs:
   build:
     needs: test
     runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      HAS_UPLOAD_KEY: ${{ secrets.UPLOAD_KEYSTORE_B64 != '' }}
     defaults:
       run:
         working-directory: decalco
@@ -95,3 +100,27 @@ jobs:
           gh release create test-build *.apk --prerelease --target "$GITHUB_SHA" \
             --title "테스트 빌드 (폰 설치용)" \
             --notes "커밋 ${GITHUB_SHA::7} 기준 테스트용 APK. 폰에서 APK를 눌러 내려받고 설치하세요. 처음엔 '출처를 알 수 없는 앱 설치'를 허용해야 합니다. 광고는 구글 테스트 광고가 나옵니다."
+
+      # 3) 플레이용 AAB (업로드 키가 Secrets에 있을 때만)
+      - name: Build Play AAB (upload key)
+        if: env.HAS_UPLOAD_KEY == 'true'
+        working-directory: decalco/android
+        env:
+          UPLOAD_KEYSTORE_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$UPLOAD_KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/upload.jks"
+          UPLOAD_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks" ./gradlew bundleRelease --no-daemon
+          rm -f "$RUNNER_TEMP/upload.jks"
+          VER=$(grep -m1 versionName app/build.gradle | sed 's/.*"\(.*\)".*/\1/')
+          cp app/build/outputs/bundle/release/app-release.aab "../decalco-play-${VER}-v${VERSION_CODE}.aab"
+
+      - name: Publish AAB to the private draft release
+        if: env.HAS_UPLOAD_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete play-aab --yes || true
+          gh release create play-aab *.aab --draft --target "$GITHUB_SHA" \
+            --title "플레이 업로드용 AAB (비공개)" \
+            --notes "커밋 ${GITHUB_SHA::7}, versionCode ${VERSION_CODE}. Play Console의 테스트 트랙에 이 .aab 파일을 올리세요. 초안이라 저장소 주인만 볼 수 있습니다."

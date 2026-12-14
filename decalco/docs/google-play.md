@@ -34,6 +34,16 @@ Android Studio 위쪽의 ▶(Run) 버튼을 누른다.
 확인할 것: 소리, 진동, 뒤로가기 버튼(게임 → 타이틀 → 앱 종료), 앱을 껐다 켜도 진행 상황이 남는지.
 
 ## 3. 출시용 파일(AAB) 만들기
+### 방법 A (기본): GitHub Actions — PC 필요 없음
+- 저장소 **Settings → Secrets and variables → Actions → New repository secret** 에 두 개를 넣어 두면,
+  main에 푸시할 때마다 업로드 키로 서명한 AAB가 **비공개 초안 릴리스 `play-aab`** 에 올라간다(저장소 주인만 보임).
+  - `UPLOAD_KEYSTORE_B64`: 업로드 키(.jks)를 base64로 바꾼 글자
+  - `UPLOAD_KEYSTORE_PASSWORD`: 키 비밀번호 (별칭은 `upload`, 키 비밀번호와 저장소 비밀번호가 같다)
+- versionCode는 Actions 실행 번호라 자동으로 커진다.
+- 업로드 키(.jks)와 비밀번호는 저장소 밖 안전한 곳에 백업한다. 잃어버리면 Play Console에서 업로드 키 재설정을 신청한다(플레이 앱 서명 사용 시).
+- 2026-12-14 만든 업로드 키 SHA-256: `8E:3B:20:36:71:47:A2:27:A7:26:7F:DD:A9:36:98:FE:9A:11:44:F5:C3:49:0E:9B:F1:03:82:53:4F:C8:25:29`
+
+### 방법 B: PC의 Android Studio
 1. Android Studio 메뉴 **Build → Generate Signed App Bundle or APK** → **Android App Bundle**
 2. **Create new...** 로 업로드 키(keystore)를 만든다.
    - 파일은 **저장소 폴더 밖**에 저장한다. (`.jks` 파일은 git에 올라가지 않게 막아 두긴 했다.)

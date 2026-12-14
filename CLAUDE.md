@@ -5,7 +5,7 @@
 
 ## 저장소 지도
 - `decalco/` 게임 (코드 `src/`, 웹 전용 `web/`, 안드로이드 `android/`, 검사 `test/`, 문서 `docs/`)
-- `.github/workflows/android-apk.yml` main 푸시 → 검사 → 통과하면 테스트 APK를 Releases `test-build`에 올림
+- `.github/workflows/android-apk.yml` main 푸시 → 검사 → 통과하면 테스트 APK를 Releases `test-build`에 올림. 업로드 키가 Secrets에 있으면 플레이용 AAB도 만들어 비공개 초안 릴리스 `play-aab`에 올림
 - `app-ads.txt` AdMob 인증 원본 (실제로 쓰이는 곳은 홈페이지 저장소)
 - 옆 저장소 **`dhsayhoho.github.io`**: 웹 버전(`/decalco/`), 개인정보처리방침(`/decalco/privacy.html`), `app-ads.txt`, 홈페이지. 게임 웹 파일은 거기서 직접 고치지 않고 `npm run release:web`으로 만든다.
 
