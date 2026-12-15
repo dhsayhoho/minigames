@@ -91,6 +91,8 @@ Firebase 기준: https://firebase.google.com/docs/android/play-data-disclosure
 - 그래픽 이미지(1024×500): `assets/play-feature-1024x500.png`
 - 휴대전화 스크린샷(1080×1920, 2~8장): `assets/store/` 폴더 (화면이 바뀌면 `node scripts/store-shots.js`로 다시 찍는다)
 - 카테고리: 게임 → **퍼즐**
+- 스토어 연락처 이메일(공개): `funny.minigames.app@gmail.com` (게임 문의 전용. 개발자 계정 인증 정보와는 별개라 바꿔도 재인증 없음)
+- 웹사이트: `https://dhsayhoho.github.io/`
 
 ## 6. 테스트 후 출시
 - **새로 만든 개인 개발자 계정**은 바로 정식 출시할 수 없다.
