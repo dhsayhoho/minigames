@@ -19,8 +19,8 @@
   };
 
   // 플레이한 단계의 완성 모양 값을 기억해 두면, 앱을 다시 켰을 때 앞 단계들을 다시 계산하지 않아 바로 열린다.
-  // 문제 만드는 방식을 바꾸면 이름(shapes.v2)의 숫자를 올린다. 지금 묶음(20단계)과 바로 앞 묶음만 남긴다.
-  const SHAPES = 'shapes.v3';
+  // 문제 만드는 방식(또는 SEED_SHIFT)을 바꾸면 이름(shapes.vN)의 숫자를 올린다. 지금 묶음(20단계)과 바로 앞 묶음만 남긴다.
+  const SHAPES = 'shapes.v4';
   P.setKeyStore({
     get: (lv) => store.get(SHAPES, {})[lv],
     set: (lv, k) => {

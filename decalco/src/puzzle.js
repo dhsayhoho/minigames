@@ -298,6 +298,9 @@
 
   // ---------- 단계별 문제 (같은 단계는 늘 같은 문제, 같은 챕터 안에서는 완성 모양이 겹치지 않게) ----------
   const seedFor = (level, attempt) => level * 7919 + attempt * 104729 + 17;
+  // 다른 챕터의 단계와 완성 모양이 겹치던 단계는 씨앗 번호를 이만큼 밀어 다른 문제로 바꾼다 (1~1000단계 기준).
+  // scripts/dedup-levels.js 가 만든 표. 손으로 고치지 않는다. 바꾸면 모든 사람의 문제가 바뀐다 (test 의 지문 검사가 막음).
+  const SEED_SHIFT = {"22":1,"23":1,"27":1,"28":2,"32":1,"33":2,"36":1,"39":1,"41":1,"43":2,"44":1,"45":1,"46":1,"56":1,"59":1,"98":1,"117":1,"118":1,"526":1,"556":1,"570":1,"807":1,"821":1};
   const blockStart = (level) => level - ((level - 1) % 20); // 챕터(무한 모드는 20단계 묶음) 첫 단계
   const cache = new Map();
   // 단계별 완성 모양 값(shapeKey)을 기기에 저장해 두는 곳 (게임이 setKeyStore 로 넣어 준다).
@@ -325,7 +328,7 @@
     let res = null;
     for (const avoid of [all, near, null]) {
       for (let a = attempt; a < attempt + 6 && !res; a++) {
-        try { res = { puzzle: generate(level, seedFor(level, a), avoid), attempt: a }; } catch (e) { /* 다음 번호로 */ }
+        try { res = { puzzle: generate(level, seedFor(level, a + (SEED_SHIFT[level] || 0)), avoid), attempt: a }; } catch (e) { /* 다음 번호로 */ }
       }
       if (res) break;
     }
@@ -335,6 +338,7 @@
     return res;
   }
   const setKeyStore = (s) => { keyStore = s; };
+  const forget = (level) => { for (const k of [...cache.keys()]) if (k.startsWith(level + ':')) cache.delete(k); }; // dedup-levels.js 전용
 
   // ---------- 게임 방법 연습 문제 (챕터마다 가장 쉬운 예시 하나, 고정) ----------
   // 생성기로 수천 개를 만들어 조건(회전: 돌려야 풀림, 뒤집기: 뒤집어야 풀림, 대각선: 대각선 대칭으로만 풀림)에
@@ -350,7 +354,7 @@
   }
 
   const api = { normalize, size, rotate, flip, canon, orientations, congruent, isConnected,
-    symmetryAxes, combine, canFormSymmetric, levelConfig, generate, shapeKey, seedFor, puzzleFor, setKeyStore, blockStart, practicePuzzle };
+    symmetryAxes, combine, canFormSymmetric, levelConfig, generate, shapeKey, seedFor, puzzleFor, setKeyStore, SEED_SHIFT, forget, blockStart, practicePuzzle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Puzzle = api;
 })(this);

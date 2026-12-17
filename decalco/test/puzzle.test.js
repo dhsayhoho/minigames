@@ -54,6 +54,24 @@ test('같은 챕터(무한 모드는 20단계 묶음) 안에서 완성 모양이
   }
 });
 
+test('다른 챕터끼리도 완성 모양이 겹치지 않는다 (SEED_SHIFT 표)', () => {
+  const seen = new Map();
+  for (const { lv, puzzle } of levels) {
+    const key = P.shapeKey(puzzle.full), prev = seen.get(key);
+    assert.equal(prev, undefined, `${lv}단계 모양이 ${prev}단계와 같음 (scripts/dedup-levels.js 참고)`);
+    seen.set(key, lv);
+  }
+});
+
+// 문제 지문: 1~MAX단계 문제 전체(모양·축·자른 조각·놓인 방향·가짜·섞인 순서)를 한 줄로 줄인 값.
+// 이게 바뀌면 모든 사람이 풀던 문제가 바뀐다는 뜻. 일부러 바꾼 거면 사용자에게 알리고, 새 값을 넣고, decisions.md 에 적는다.
+const FINGERPRINT = { 200: 'befa0c4c4450c615', 620: 'a7418b6d2fa9a47c' };
+test('문제 지문이 그대로다 (출시된 문제가 몰래 바뀌지 않게)', () => {
+  const h = require('crypto').createHash('sha256');
+  for (const { puzzle } of levels) h.update(JSON.stringify(puzzle) + '\n');
+  assert.equal(h.digest('hex').slice(0, 16), FINGERPRINT[MAX], `1~${MAX}단계 문제가 바뀌었습니다`);
+});
+
 test('같은 단계는 언제 열어도 같은 문제 (캐시·저장소 없이 다시 만들어도 같다)', () => {
   const P2 = fresh();
   for (const lv of [1, 7, 20, 21, 45, 99, 100, 101, 133].filter((x) => x <= MAX)) {
