@@ -221,11 +221,44 @@
     return normalize(cells);
   }
 
+  // 무한 모드(101단계~): 20단계 묶음마다 테마가 차례로 돈다. 한 바퀴(6묶음 = 120단계)마다 모양이 조금 커지고(최대 22~26칸), 그 뒤로는 테마만 돈다.
+  // 크기를 무작정 키우면 폰에서 보기·끌기만 힘들어지므로, 난이도는 테마(규칙·시간·같은 색)와 묶음 안 흐름(3조각 → 4조각 → 보스)으로 준다.
+  const ALL_AXES = ['v', 'h', 'd', 'a'];
+  const THEMES = [
+    { id: 'rotate', name: '회전', axes: ['v', 'h'], rotate: true, flip: false, sameColor: false, time: 0, size: 0 },
+    { id: 'flip', name: '뒤집기', axes: ['v', 'h'], rotate: true, flip: true, sameColor: false, time: 0, size: 0 },
+    { id: 'diag', name: '대각선', axes: ['d', 'a', 'd', 'a', 'v', 'h'], rotate: true, flip: true, sameColor: true, time: 0, size: 0 },
+    { id: 'speed', name: '스피드', axes: ALL_AXES, rotate: true, flip: true, sameColor: false, time: 45, size: -2 },
+    { id: 'rest', name: '휴식', axes: ALL_AXES, rotate: true, flip: true, sameColor: false, time: 0, size: -2 },
+    { id: 'master', name: '마스터', axes: ALL_AXES, rotate: true, flip: true, sameColor: true, time: 60, size: 0 },
+  ];
+  const themeOf = (level) => (level > 100 ? THEMES[Math.floor((level - 101) / 20) % THEMES.length] : null);
+
+  function infiniteConfig(level) {
+    const step = (level - 1) % 20;
+    const block = Math.floor((level - 101) / 20); // 0부터
+    const theme = THEMES[block % THEMES.length];
+    const grow = Math.min(4, Math.floor(block / THEMES.length)); // 한 바퀴마다 +1, 최대 4
+    const boss = step === 19;
+    const cfg = {
+      level, chapter: 6, step, boss, theme: theme.id, themeName: theme.name,
+      n: grow === 0 ? 6 : grow <= 2 ? 7 : 8,
+      min: 14 + grow * 2 + theme.size, max: 18 + grow * 2 + theme.size,
+      axes: theme.axes, rotate: theme.rotate, flip: theme.flip, sameColor: theme.sameColor,
+      wrong: theme.id === 'rest' || step < 5 ? 'mid' : 'near',
+      time: theme.time,
+      pieces: step < 5 && !boss ? 3 : 4,
+      allowCongruent: false,
+    };
+    if (boss) { cfg.min += 2; cfg.max += 2; cfg.wrong = 'near'; if (cfg.time) cfg.time -= 5; }
+    return cfg;
+  }
+
   function levelConfig(level) {
-    const chapter = Math.min(5, Math.ceil(level / 20));
+    if (level > 100) return infiniteConfig(level);
+    const chapter = Math.ceil(level / 20);
     const step = (level - 1) % 20; // 챕터 안 위치 0~19
-    const boss = level <= 100 && step === 19;
-    const extra = Math.max(0, Math.floor((level - 100) / 20)); // 무한 모드 성장
+    const boss = step === 19;
     const base = {
       1: { n: 5, min: 7, max: 10, axes: ['v'], rotate: false, flip: false, wrong: 'far', sameColor: false, time: 0 },
       2: { n: 5, min: 9, max: 12, axes: ['v', 'h'], rotate: true, flip: false, wrong: step < 10 ? 'far' : 'mid', sameColor: false, time: 0 },
@@ -234,14 +267,10 @@
       5: { n: 6, min: 14, max: 18, axes: ['v', 'h', 'd', 'a'], rotate: true, flip: true, wrong: 'near', sameColor: true, time: 60 },
     }[chapter];
     const cfg = Object.assign({ level, chapter, step, boss }, base);
-    // 조각 수: 챕터마다 2개(정답만) → 3개(가짜 1) → 4개(가짜 2)로 늘어난다. 보스와 무한 모드는 4개
-    cfg.pieces = level > 100 || boss ? 4 : step < 6 ? 2 : step < 13 ? 3 : 4;
+    // 조각 수: 챕터마다 2개(정답만) → 3개(가짜 1) → 4개(가짜 2)로 늘어난다. 보스는 4개
+    cfg.pieces = boss ? 4 : step < 6 ? 2 : step < 13 ? 3 : 4;
     if (chapter === 1 && step < 5) cfg.min = 6, cfg.max = 9;
     if (boss) { cfg.min += 2; cfg.max += 2; cfg.wrong = 'near'; if (cfg.time) cfg.time = 45; }
-    if (extra) { cfg.n = Math.min(8, 6 + extra); cfg.min += extra * 2; cfg.max += extra * 2; }
-    // 판(n×n)이 커지지 않으니 조각 크기도 상한을 둔다. 없으면 600단계쯤부터 문제를 만들 수 없다
-    const cap = Math.floor(cfg.n * cfg.n * 0.7);
-    if (cfg.max > cap) { cfg.max = cap; cfg.min = Math.min(cfg.min, cap - 4); }
     cfg.allowCongruent = chapter === 1 && step < 5;
     return cfg;
   }
@@ -300,7 +329,7 @@
   const seedFor = (level, attempt) => level * 7919 + attempt * 104729 + 17;
   // 다른 챕터의 단계와 완성 모양이 겹치던 단계는 씨앗 번호를 이만큼 밀어 다른 문제로 바꾼다 (1~1000단계 기준).
   // scripts/dedup-levels.js 가 만든 표. 손으로 고치지 않는다. 바꾸면 모든 사람의 문제가 바뀐다 (test 의 지문 검사가 막음).
-  const SEED_SHIFT = {"22":1,"23":1,"27":1,"28":2,"32":1,"33":2,"36":1,"39":1,"41":1,"43":2,"44":1,"45":1,"46":1,"56":1,"59":1,"98":1,"117":1,"118":1,"526":1,"556":1,"570":1,"807":1,"821":1};
+  const SEED_SHIFT = {"22":1,"23":1,"27":1,"28":2,"32":1,"33":2,"36":1,"39":1,"41":1,"43":2,"44":1,"45":1,"46":1,"56":1,"59":1,"98":1,"118":1,"127":1,"128":1,"131":1,"134":3,"136":1,"142":1,"155":1,"191":1,"194":1,"202":1,"203":1,"211":1,"212":2,"217":1,"263":1,"281":2,"306":1,"322":1,"329":1,"335":1,"350":1,"362":1,"381":1,"412":1,"421":1,"427":1,"433":1,"443":1,"561":1,"609":1,"733":1,"805":1,"876":1,"881":1,"893":1,"895":1,"902":1,"913":1,"944":1,"953":1,"957":1,"978":1};
   const blockStart = (level) => level - ((level - 1) % 20); // 챕터(무한 모드는 20단계 묶음) 첫 단계
   const cache = new Map();
   // 단계별 완성 모양 값(shapeKey)을 기기에 저장해 두는 곳 (게임이 setKeyStore 로 넣어 준다).
@@ -354,7 +383,7 @@
   }
 
   const api = { normalize, size, rotate, flip, canon, orientations, congruent, isConnected,
-    symmetryAxes, combine, canFormSymmetric, levelConfig, generate, shapeKey, seedFor, puzzleFor, setKeyStore, SEED_SHIFT, forget, blockStart, practicePuzzle };
+    symmetryAxes, combine, canFormSymmetric, levelConfig, generate, shapeKey, seedFor, puzzleFor, setKeyStore, SEED_SHIFT, forget, THEMES, themeOf, blockStart, practicePuzzle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Puzzle = api;
 })(this);

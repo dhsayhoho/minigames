@@ -12,8 +12,9 @@ const P = fresh();
 // npm run test:full 이면 1~620 (Windows에서도 되도록 환경변수 대신 npm 스크립트 이름으로 구분)
 const MAX = process.env.FULL || process.env.npm_lifecycle_event === 'test:full' ? 620 : 200;
 const modeOf = (cfg) => (cfg.flip ? 'flip' : cfg.rotate ? 'rotate' : 'none');
-// 챕터마다 1~6단계 2개, 7~13단계 3개, 14~20단계 4개. 보스(20단계)와 무한 모드는 4개
-const expectedPieces = (level) => { const step = (level - 1) % 20; return level > 100 || step === 19 ? 4 : step < 6 ? 2 : step < 13 ? 3 : 4; };
+// 챕터마다 1~6단계 2개, 7~13단계 3개, 14~20단계 4개. 보스(20단계)는 4개. 무한 모드는 묶음마다 1~5단계 3개, 나머지 4개
+const expectedPieces = (level) => { const step = (level - 1) % 20;
+  if (step === 19) return 4; if (level > 100) return step < 5 ? 3 : 4; return step < 6 ? 2 : step < 13 ? 3 : 4; };
 
 // 1~MAX 단계를 한 번씩 만들어 둔다 (테스트끼리 같이 씀)
 const levels = [];
@@ -65,11 +66,13 @@ test('다른 챕터끼리도 완성 모양이 겹치지 않는다 (SEED_SHIFT �
 
 // 문제 지문: 1~MAX단계 문제 전체(모양·축·자른 조각·놓인 방향·가짜·섞인 순서)를 한 줄로 줄인 값.
 // 이게 바뀌면 모든 사람이 풀던 문제가 바뀐다는 뜻. 일부러 바꾼 거면 사용자에게 알리고, 새 값을 넣고, decisions.md 에 적는다.
-const FINGERPRINT = { 200: 'befa0c4c4450c615', 620: 'a7418b6d2fa9a47c' };
+// 100 = 본편(1~100단계)만, 200·620 = 무한 모드 일부까지
+const FINGERPRINT = { 100: 'f1cd3142ef3c5bcd', 200: '23828fccca93f8d9', 620: 'f2a4557699efc628' };
 test('문제 지문이 그대로다 (출시된 문제가 몰래 바뀌지 않게)', () => {
-  const h = require('crypto').createHash('sha256');
-  for (const { puzzle } of levels) h.update(JSON.stringify(puzzle) + '\n');
-  assert.equal(h.digest('hex').slice(0, 16), FINGERPRINT[MAX], `1~${MAX}단계 문제가 바뀌었습니다`);
+  const hash = (n) => { const h = require('crypto').createHash('sha256');
+    for (const { puzzle } of levels.slice(0, n)) h.update(JSON.stringify(puzzle) + '\n'); return h.digest('hex').slice(0, 16); };
+  assert.equal(hash(100), FINGERPRINT[100], '본편 1~100단계 문제가 바뀌었습니다');
+  assert.equal(hash(MAX), FINGERPRINT[MAX], `1~${MAX}단계 문제가 바뀌었습니다`);
 });
 
 test('같은 단계는 언제 열어도 같은 문제 (캐시·저장소 없이 다시 만들어도 같다)', () => {
@@ -96,13 +99,30 @@ test('보스(각 챕터 20단계)와 제한 시간 설정', () => {
   }
   assert.equal(P.levelConfig(81).time, 60);
   assert.equal(P.levelConfig(100).time, 45);
-  assert.equal(P.levelConfig(101).boss, false, '무한 모드에는 보스 없음');
+  assert.equal(P.levelConfig(101).boss, false);
 });
 
-test('높은 단계도 빨리 만들어진다 (조각 크기 상한)', () => {
-  for (const lv of [380, 600, 1000]) {
+test('무한 모드: 20단계 묶음마다 테마가 차례로 돌고, 묶음 끝은 보스', () => {
+  const order = P.THEMES.map((t) => t.id);
+  assert.deepEqual(order, ['rotate', 'flip', 'diag', 'speed', 'rest', 'master']);
+  for (let b = 0; b < 12; b++) {
+    const first = P.levelConfig(101 + b * 20), last = P.levelConfig(120 + b * 20);
+    assert.equal(first.theme, order[b % 6], `${101 + b * 20}단계 테마`);
+    assert.equal(last.theme, first.theme, '묶음 안에서 테마가 같다');
+    assert.equal(first.boss, false); assert.equal(last.boss, true, `${120 + b * 20}단계 보스`);
+  }
+  assert.equal(P.levelConfig(101).flip, false, '회전 묶음은 뒤집기 없음');
+  assert.equal(P.levelConfig(161).time, 45, '스피드 묶음 45초');
+  assert.equal(P.levelConfig(181).time, 0, '휴식 묶음은 시간 없음');
+  assert.equal(P.levelConfig(201).time, 60, '마스터 묶음 60초');
+  // 모양은 한 바퀴(120단계)마다 조금 커지다가 멈춘다 (폰에서 보기 좋게 최대 26칸, 보스 28칸)
+  for (const lv of [101, 221, 581, 2000, 9999]) assert.ok(P.levelConfig(lv).max <= 28, `${lv}단계 모양 크기`);
+  assert.equal(P.levelConfig(581).max, P.levelConfig(9941).max, '581단계부터는 크기 고정');
+});
+
+test('높은 단계도 빨리 만들어진다', () => {
+  for (const lv of [380, 600, 1000, 5000]) {
     const cfg = P.levelConfig(lv);
-    assert.ok(cfg.max <= Math.floor(cfg.n * cfg.n * 0.7), `${lv}단계 상한`);
     const t = Date.now();
     fresh().puzzleFor(lv, 0);
     assert.ok(Date.now() - t < 5000, `${lv}단계 생성이 너무 느림`);

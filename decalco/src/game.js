@@ -20,7 +20,7 @@
 
   // 플레이한 단계의 완성 모양 값을 기억해 두면, 앱을 다시 켰을 때 앞 단계들을 다시 계산하지 않아 바로 열린다.
   // 문제 만드는 방식(또는 SEED_SHIFT)을 바꾸면 이름(shapes.vN)의 숫자를 올린다. 지금 묶음(20단계)과 바로 앞 묶음만 남긴다.
-  const SHAPES = 'shapes.v4';
+  const SHAPES = 'shapes.v5';
   P.setKeyStore({
     get: (lv) => store.get(SHAPES, {})[lv],
     set: (lv, k) => {
@@ -135,7 +135,7 @@
       practice: opts.practice || 0,
     };
     track('level_start');
-    $('level-label').textContent = st.practice ? '연습 · ' + PRACTICE_NAMES[st.practice] : levelName(level) + (cfg.boss ? ' 보스' : '');
+    $('level-label').textContent = st.practice ? '연습 · ' + PRACTICE_NAMES[st.practice] : levelName(level) + (cfg.boss ? ' 보스' : cfg.themeName ? ' · ' + cfg.themeName : '');
     $('btn-rotate').disabled = !cfg.rotate;
     $('btn-flip').disabled = !cfg.flip;
     if (!maybeGrantFreeHint()) updateHint();
@@ -150,6 +150,8 @@
       coachUpdate();
       const me = st;
       if (cfg.boss) setTimeout(() => { if (st === me) toast('보스 문제! 힌트를 쓸 수 없어요', 2200); }, 300);
+      // 무한 모드: 20단계 묶음이 시작될 때 이번 테마를 알려 준다
+      else if (cfg.theme && cfg.step === 0) setTimeout(() => { if (st === me) toast(themeIntro(cfg), 3000); }, 300);
       // 1챕터에서 조각이 처음 늘어날 때 한 번 알려 준다
       else if (cfg.chapter === 1 && (cfg.step === 6 || cfg.step === 13)) setTimeout(() => { if (st === me) toast(cfg.step === 6 ? '이제 가짜 조각이 하나 섞여요. 짝을 골라 붙여요' : '가짜 조각이 둘로 늘었어요', 2600); }, 300);
     };
@@ -162,6 +164,16 @@
     } else {
       begin();
     }
+  }
+
+  // 무한 모드 테마 안내 문구
+  const THEME_TEXT = {
+    rotate: '회전만 써요 (뒤집기 없음)', flip: '회전과 뒤집기를 써요', diag: '대각선 대칭이 많아요 · 같은 색',
+    speed: '제한 시간이 짧아요 · 조각은 조금 작아요', rest: '시간 제한 없이 편하게', master: '모든 규칙 · 같은 색 · 제한 시간',
+  };
+  function themeIntro(cfg) {
+    const from = cfg.level - 100, to = from + 19;
+    return `무한 ${from}~${to} · ${cfg.themeName} 묶음\n${THEME_TEXT[cfg.theme]}`;
   }
 
   // 챕터 첫 단계에서 한 번만 보여 주는 새 기술 안내
@@ -965,7 +977,7 @@
     5: { tag: '챕터 5 · 새 규칙', title: '제한 시간', art: 'time',
       text: '회전·뒤집기·대각선을 모두 써요. 그리고 시간 안에 맞혀야 해요. 시간이 다 되면 같은 문제로 다시 도전해요.' },
     6: { tag: '무한 모드', title: '끝없는 도전', art: 'infinite',
-      text: '지금까지 나온 규칙이 모두 섞여 나와요. 갈수록 조각이 커져요.' },
+      text: '20단계마다 테마가 바뀌어요: 회전 → 뒤집기 → 대각선 → 스피드 → 휴식 → 마스터. 한 바퀴 돌 때마다 모양이 조금씩 커져요.' },
   };
 
   function introArt(kind) {

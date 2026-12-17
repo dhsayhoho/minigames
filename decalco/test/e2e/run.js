@@ -108,7 +108,7 @@ async function solve(page) {
     const r = await page.evaluate(() => ({ shown: document.getElementById('overlay').classList.contains('show'), title: document.getElementById('result-title').textContent,
       toast: document.getElementById('toast').classList.contains('show') ? document.getElementById('toast').textContent : '' }));
     if (r.shown) return r.title;
-    if (r.toast && !r.toast.startsWith('보스 문제') && i > 4) return 'toast: ' + r.toast;
+    if (r.toast && !r.toast.startsWith('보스 문제') && !r.toast.startsWith('무한 ') && i > 4) return 'toast: ' + r.toast;
   }
   return 'no result';
 }
@@ -222,6 +222,23 @@ it('시간 초과 → 다시 도전은 같은 문제', async ({ phone, base }) =
   if (card.t !== '시간 초과' || card.b.join() !== '다시 도전') throw new Error(JSON.stringify(card));
   await p.click('#btn-next'); await sleep(300);
   if (a !== await sig(p)) throw new Error('다시 도전 후 문제가 바뀜');
+});
+
+it('무한 모드: 묶음마다 테마 안내·규칙(회전/스피드/휴식), 보스, 풀 수 있음', async ({ phone, base }) => {
+  const p = await phone();
+  const look = () => p.evaluate(() => ({ label: document.getElementById('level-label').textContent, toast: document.getElementById('toast').textContent,
+    flip: !document.getElementById('btn-flip').disabled, timer: document.querySelector('.timebar').classList.contains('on') }));
+  const want = [[101, '무한 1 · 회전', '회전 묶음', false, false], [161, '무한 61 · 스피드', '스피드 묶음', true, true], [181, '무한 81 · 휴식', '휴식 묶음', true, false]];
+  for (const [lv, label, toast, flip, timer] of want) {
+    await start(p, base, lv); await sleep(500);
+    const s = await look();
+    if (s.label !== label || !s.toast.includes(toast) || s.flip !== flip || s.timer !== timer) throw new Error(lv + '단계: ' + JSON.stringify(s));
+    const title = await solve(p);
+    if (title !== '대칭 완성') throw new Error(lv + '단계를 못 풂: ' + title);
+  }
+  await start(p, base, 140); await sleep(300);
+  const b = await look();
+  if (b.label !== '무한 40 보스') throw new Error('보스 표시: ' + b.label);
 });
 
 it('웹 힌트: 광고 없음, 기다리면 무료 힌트, ?testads 일 때만 가짜 광고', async ({ phone, base }) => {
