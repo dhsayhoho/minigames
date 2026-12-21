@@ -38,10 +38,10 @@ Android Studio 위쪽의 ▶(Run) 버튼을 누른다.
 - 저장소 **Settings → Secrets and variables → Actions** 에 업로드 키 두 개가 들어 있다.
   - `UPLOAD_KEYSTORE_B64`: 업로드 키(.jks)를 base64로 바꾼 글자
   - `UPLOAD_KEYSTORE_PASSWORD`: 키 비밀번호 (별칭은 `upload`, 키 비밀번호와 저장소 비밀번호가 같다)
-- **출시 태그**를 푸시하면 검사 → 업로드 키로 서명한 AAB가 **비공개 초안 릴리스(태그 이름)** 에 올라간다(저장소 주인만 보임).
-  ```
-  git tag decalco-v1.0.1 && git push origin decalco-v1.0.1
-  ```
+- **출시 빌드** (둘 중 하나) → 검사 → 업로드 키로 서명한 AAB가 **비공개 초안 릴리스 `decalco-vX.Y.Z`** 에 올라간다(저장소 주인만 보임).
+  - **버튼 (폰에서도 됨)**: GitHub 저장소 **Actions** 탭 → 왼쪽 "데칼코: 검사 + 테스트 APK + 플레이 AAB" → **Run workflow** → 브랜치 `main`, **출시 버전**에 `1.0.1` → **Run workflow**. 태그 `decalco-v1.0.1`은 워크플로가 만든다.
+  - **태그 푸시 (PC)**: `git tag decalco-v1.0.1 && git push origin decalco-v1.0.1`
+  - 이미 있는 버전 번호로 돌리면 멈춘다.
   - 버전 이름 = 태그 숫자(`1.0.1`), versionCode = 주×10000 + 부×100 + 수(`10001`). 버전을 올리면 번호도 늘 커진다.
   - 같은 버전을 다시 올릴 수는 없다(플레이가 거부). 고쳐서 다시 낼 땐 다음 번호(`1.0.2`) 태그를 붙인다.
   - 릴리스 설명에 이 AAB가 **테스트 광고인지 실제 광고인지** 적힌다. 올리기 전에 확인한다.
@@ -135,7 +135,7 @@ Firebase 기준: https://firebase.google.com/docs/android/play-data-disclosure
 
 ## 8. 업데이트할 때
 1. 게임을 고치고 `npm run check` 통과 → main에 푸시 (테스트 APK로 폰에서 확인).
-2. 출시할 때 다음 버전 태그를 붙여 푸시한다: `git tag decalco-v1.0.2 && git push origin decalco-v1.0.2`
+2. 출시할 때 Actions → Run workflow → 출시 버전 `1.0.2` (또는 태그 `decalco-v1.0.2` 푸시)
 3. 초안 릴리스 `decalco-v1.0.2`의 AAB를 Play Console에 새 버전으로 올린다. 프로덕션은 **단계적 출시**(예: 20% → 이상 없으면 100%)로 낸다. 플레이에는 되돌리기가 없어서, 문제가 생기면 출시를 멈추고 다음 번호로 고친 버전을 낸다.
 4. 웹 버전은 `npm run release:web` → 홈페이지 저장소 푸시 (게임을 바꿀 때마다).
 

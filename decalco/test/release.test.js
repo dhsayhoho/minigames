@@ -61,5 +61,6 @@ test('버전: build.gradle 은 버전을 직접 적지 않고 Actions(태그)에
   assert.match(gradle, /versionName\(System\.getenv\('VERSION_NAME'\)/);
   const wf = fs.readFileSync(path.join(ROOT, '..', '.github', 'workflows', 'android-apk.yml'), 'utf8');
   assert.match(wf, /tags: \["decalco-v\*"\]/, '출시 태그로 AAB를 만든다');
+  assert.match(wf, /release_version:/, 'Run workflow 버튼에 출시 버전을 넣어 AAB를 만든다');
   assert.match(wf, /MA \* 10000 \+ MI \* 100 \+ PA/, 'versionCode = 주×10000 + 부×100 + 수');
 });

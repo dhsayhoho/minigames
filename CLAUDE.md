@@ -5,7 +5,7 @@
 
 ## 저장소 지도
 - `decalco/` 게임 (코드 `src/`, 웹 전용 `web/`, 안드로이드 `android/`, 검사 `test/`, 문서 `docs/`)
-- `.github/workflows/android-apk.yml` main 푸시 → 검사 → 통과하면 테스트 APK(늘 테스트 광고)를 Releases `test-build`에 올림. 출시 태그 `decalco-vX.Y.Z` 푸시 → 검사 → 업로드 키로 서명한 플레이용 AAB를 비공개 초안 릴리스(태그 이름)에 올림. 파일 이름은 바꾸지 않는다
+- `.github/workflows/android-apk.yml` main 푸시 → 검사 → 통과하면 테스트 APK(늘 테스트 광고)를 Releases `test-build`에 올림. 출시는 Actions의 Run workflow에 "출시 버전" X.Y.Z 입력(태그는 워크플로가 만듦) 또는 태그 `decalco-vX.Y.Z` 푸시 → 검사 → 업로드 키로 서명한 플레이용 AAB를 비공개 초안 릴리스 `decalco-vX.Y.Z`에 올림. 클라우드 세션은 태그를 푸시할 수 없어 Run workflow를 쓴다. 파일 이름은 바꾸지 않는다
 - `app-ads.txt` AdMob 인증 원본 (실제로 쓰이는 곳은 홈페이지 저장소)
 - 옆 저장소 **`dhsayhoho.github.io`**: 웹 버전(`/decalco/`), 개인정보처리방침(`/decalco/privacy.html`), `app-ads.txt`, 홈페이지. 게임 웹 파일은 거기서 직접 고치지 않고 `npm run release:web`으로 만든다.
 
@@ -13,7 +13,7 @@
 1. 시작 전과 푸시 전에 `git fetch origin main`으로 다른 곳에서 올린 커밋이 있는지 본다. 있으면 그 위에 얹는다.
 2. **강제 푸시 금지.** 같은 부분을 양쪽에서 고쳐 충돌하면 임의로 고르지 말고 사용자에게 묻는다.
 3. 게임 폴더에서 `npm run check` (= `npm test` + `npm run test:e2e`)가 통과해야 완료다.
-4. 게임을 바꿨으면: main에 푸시(APK 자동) → `npm run release:web` → 홈페이지 저장소 커밋·푸시. 플레이에 낼 때만 태그 `decalco-vX.Y.Z`를 푸시한다(사용자가 원할 때).
+4. 게임을 바꿨으면: main에 푸시(APK 자동) → `npm run release:web` → 홈페이지 저장소 커밋·푸시. 플레이에 낼 때만 출시 빌드를 돌린다(사용자가 원할 때).
 5. 커밋 메시지는 영어, 무엇을 왜 바꿨는지. 사용자에게 보고는 한국어로.
 
 ## 명령어 (게임 폴더 `decalco/`에서)

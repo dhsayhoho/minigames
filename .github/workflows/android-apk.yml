@@ -1,7 +1,9 @@
 # 1) main에 푸시: 검사(test) → 통과하면 테스트용 APK(늘 테스트 광고)를 Releases의 "test-build"에 올린다.
 #    폰에서 https://github.com/dhsayhoho/minigames/releases/tag/test-build 를 열어 APK를 받아 설치한다.
-# 2) 출시 태그 decalco-v1.2.3 푸시: 검사 → 업로드 키로 서명한 플레이용 AAB를 만들어
+# 2) 출시: Actions 탭 → 이 워크플로 → Run workflow → "출시 버전"에 1.2.3 (폰 GitHub 앱/웹에서 가능)
+#    또는 태그 decalco-v1.2.3 푸시. 검사 → 업로드 키로 서명한 플레이용 AAB를 만들어
 #    비공개 초안 릴리스 "decalco-v1.2.3"(저장소 주인만 보임)에 올린다. versionName 1.2.3, versionCode 10203.
+#    버튼으로 돌렸으면 태그 decalco-v1.2.3 은 빌드가 끝난 뒤 이 워크플로가 만든다.
 #    업로드 키는 Secrets(UPLOAD_KEYSTORE_B64, UPLOAD_KEYSTORE_PASSWORD)에만 있다.
 # 주의: 이 파일 이름은 바꾸지 않는다 (테스트 APK의 versionCode가 실행 번호라서 처음부터 다시 센다).
 name: "데칼코: 검사 + 테스트 APK + 플레이 AAB"
@@ -12,13 +14,18 @@ on:
     paths: ["decalco/**", ".github/workflows/android-apk.yml"]
     tags: ["decalco-v*"]
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: "출시 버전 (예: 1.0.1). 비우면 테스트 APK만 만든다"
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
 # main 푸시끼리만 앞의 것을 취소한다. 출시 태그 빌드는 main 빌드에 취소되지 않는다
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.ref }}-${{ inputs.release_version }}
   cancel-in-progress: true
 
 jobs:
@@ -65,17 +72,30 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Version (tag decalco-vX.Y.Z → X.Y.Z / X*10000+Y*100+Z, otherwise dev build)
+      - name: Version (decalco-vX.Y.Z → X.Y.Z / X*10000+Y*100+Z, otherwise dev build)
+        env:
+          INPUT_VERSION: ${{ inputs.release_version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          V=""
           if [[ "$GITHUB_REF" == refs/tags/decalco-v* ]]; then
             V="${GITHUB_REF_NAME#decalco-v}"
-            if ! [[ "$V" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then echo "::error::태그는 decalco-v1.2.3 꼴이어야 합니다: $GITHUB_REF_NAME"; exit 1; fi
+          elif [[ -n "$INPUT_VERSION" ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "::error::출시는 main 에서만"; exit 1; }
+            V="${INPUT_VERSION#v}"
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/decalco-v$V" >/dev/null 2>&1; then
+              echo "::error::decalco-v$V 는 이미 있습니다. 다음 번호로 내세요"; exit 1; fi
+            echo "NEED_TAG=true" >> "$GITHUB_ENV"
+          fi
+          if [[ -n "$V" ]]; then
+            if ! [[ "$V" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then echo "::error::버전은 1.2.3 꼴이어야 합니다: $V"; exit 1; fi
             MA=${BASH_REMATCH[1]}; MI=${BASH_REMATCH[2]}; PA=${BASH_REMATCH[3]}
             if (( MI > 99 || PA > 99 )); then echo "::error::부·수 번호는 0~99"; exit 1; fi
             CODE=$(( MA * 10000 + MI * 100 + PA ))
             if (( CODE < PLAY_MIN_VERSION_CODE )); then echo "::error::versionCode $CODE 가 플레이에 올린 번호보다 작습니다"; exit 1; fi
             if [[ "$HAS_UPLOAD_KEY" != "true" ]]; then echo "::error::업로드 키 Secrets가 없습니다"; exit 1; fi
             echo "IS_RELEASE=true" >> "$GITHUB_ENV"
+            echo "TAG_NAME=decalco-v$V" >> "$GITHUB_ENV"
             echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
             echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
           else
@@ -162,7 +182,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete "$GITHUB_REF_NAME" --yes || true
-          gh release create "$GITHUB_REF_NAME" *.aab --draft --verify-tag \
+          if [[ "$NEED_TAG" == "true" ]]; then
+            git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG_NAME" -m "Decalco $VERSION_NAME" "$GITHUB_SHA" && git push origin "refs/tags/$TAG_NAME"
+          fi
+          gh release delete "$TAG_NAME" --yes || true
+          gh release create "$TAG_NAME" *.aab --draft --verify-tag \
             --title "데칼코 ${VERSION_NAME} (플레이 업로드용, 비공개)" \
             --notes "버전 ${VERSION_NAME} (versionCode ${VERSION_CODE}), 커밋 ${GITHUB_SHA::7}. 광고: ${ADS_NOTE}. Play Console에 이 .aab 파일을 올리세요. 초안이라 저장소 주인만 볼 수 있습니다."
