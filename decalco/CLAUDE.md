@@ -8,7 +8,7 @@
 |---|---|
 | `src/puzzle.js` | 퍼즐 생성·판정. 화면과 무관, node에서 바로 require. `puzzleFor(level)`, `practicePuzzle(ch)`, `levelConfig(level)` |
 | `src/game.js` | 화면·조작(터치/마우스/키보드)·판정·별·힌트·타이머·튜토리얼·연습·뒤로가기 |
-| `src/ads.js` | 보상형 광고 (앱: AdMob, 웹: 없음, `?testads`: 가짜) |
+| `src/ads.js` | 보상형 광고 (앱: AdMob, 웹: 없음, `?testads`: 가짜). 테스트 빌드(debug)는 늘 테스트 광고, 실제 광고는 `REAL_REWARDED_AD_ID`가 있을 때 release 빌드에서만 |
 | `src/analytics.js` | 플레이 통계 (앱만, Firebase 애널리틱스: level_start/level_clear/level_timeup/hint_use/ad_reward). 웹은 안 보냄. 연습은 안 보냄 |
 | `src/sound.js` | 효과음 (Web Audio 합성, 파일 없음) |
 | `web/` | 웹 전용: manifest, 서비스 워커(`sw.js`), 설치 버튼(`pwa.js`), 아이콘 |
@@ -16,6 +16,7 @@
 | `scripts/store-shots.js` | 스토어 스크린샷 7장(1080×1920)을 `assets/store/`에 다시 찍는다 (e2e 도우미를 빌려 씀) |
 | `scripts/dedup-levels.js` | 다른 챕터와 완성 모양이 겹치는 단계를 찾아 `SEED_SHIFT` 표를 만든다 (출시 뒤엔 안 돌림) |
 | `test/puzzle.test.js` | 퍼즐 규칙 검사 (`npm test`) |
+| `test/release.test.js` | 출시 설정 검사: 빌드 종류별 광고 ID, 실제 ID는 앱 ID와 광고 단위 ID를 같이, 버전은 태그에서 |
 | `test/e2e/run.js` | 화면 검사 (`npm run test:e2e`). 게임 상태는 `?e2e`로 여는 `window.__decalco`로 읽는다 |
 
 ## 지켜야 할 게임 규칙 (테스트가 검사함 — 바꾸면 테스트와 decisions.md도 같이)
@@ -31,8 +32,9 @@
 
 ## 조심할 점
 - 저장 키는 `mirror.*` (옛 이름 그대로). **이름을 바꾸면 사용자 진행이 사라진다.**
-- 퍼즐 생성 방식이나 `SEED_SHIFT`를 바꾸면 문제가 바뀐다(지문 검사가 실패함). 그럴 땐 `game.js`의 저장 키 `shapes.vN` 숫자를 올리고(지금 v4), 사용자에게 "이미 깬 단계도 문제가 바뀐다"고 알린다.
+- 퍼즐 생성 방식이나 `SEED_SHIFT`를 바꾸면 문제가 바뀐다(지문 검사가 실패함). 그럴 땐 `game.js`의 저장 키 `shapes.vN` 숫자를 올리고(지금 v5), 사용자에게 "이미 깬 단계도 문제가 바뀐다"고 알린다.
 - 연습 문제(`PRACTICE` in puzzle.js)는 생성기로 고른 고정 데이터. 생성기를 바꿔도 그대로 둔다.
 - 웹 빌드의 캐시 이름은 `decalco-`로 시작. `/mirror-puzzle/`(옛 주소)는 홈페이지 저장소에서 새 주소로 보내는 용도로만 남아 있다.
 - `android/app/google-services.json`은 Firebase 연결 파일(프로젝트 `minigames`). 비밀 키가 아니라 저장소에 둔다. 통계에 보내는 항목을 바꾸면 개인정보처리방침과 `docs/google-play.md` 데이터 보안 답변도 고친다.
+- 버전은 `build.gradle`에 적지 않는다. 출시는 태그 `decalco-vX.Y.Z` → AAB(versionCode X*10000+Y*100+Z). 자세한 건 `docs/google-play.md` 3·8절.
 - 화면을 바꿀 때 e2e가 쓰는 id(`btn-start`, `btn-check`, `btn-hint`, `btn-next`, `btn-howto`, `howto-list`, `intro`, `overlay`, `adoffer` 등)를 지우거나 바꾸면 `test/e2e/run.js`도 고친다.

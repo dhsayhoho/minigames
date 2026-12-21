@@ -35,11 +35,18 @@ Android Studio 위쪽의 ▶(Run) 버튼을 누른다.
 
 ## 3. 출시용 파일(AAB) 만들기
 ### 방법 A (기본): GitHub Actions — PC 필요 없음
-- 저장소 **Settings → Secrets and variables → Actions → New repository secret** 에 두 개를 넣어 두면,
-  main에 푸시할 때마다 업로드 키로 서명한 AAB가 **비공개 초안 릴리스 `play-aab`** 에 올라간다(저장소 주인만 보임).
+- 저장소 **Settings → Secrets and variables → Actions** 에 업로드 키 두 개가 들어 있다.
   - `UPLOAD_KEYSTORE_B64`: 업로드 키(.jks)를 base64로 바꾼 글자
   - `UPLOAD_KEYSTORE_PASSWORD`: 키 비밀번호 (별칭은 `upload`, 키 비밀번호와 저장소 비밀번호가 같다)
-- versionCode는 Actions 실행 번호라 자동으로 커진다.
+- **출시 태그**를 푸시하면 검사 → 업로드 키로 서명한 AAB가 **비공개 초안 릴리스(태그 이름)** 에 올라간다(저장소 주인만 보임).
+  ```
+  git tag decalco-v1.0.1 && git push origin decalco-v1.0.1
+  ```
+  - 버전 이름 = 태그 숫자(`1.0.1`), versionCode = 주×10000 + 부×100 + 수(`10001`). 버전을 올리면 번호도 늘 커진다.
+  - 같은 버전을 다시 올릴 수는 없다(플레이가 거부). 고쳐서 다시 낼 땐 다음 번호(`1.0.2`) 태그를 붙인다.
+  - 릴리스 설명에 이 AAB가 **테스트 광고인지 실제 광고인지** 적힌다. 올리기 전에 확인한다.
+  - 2026-12-21 이전엔 main 푸시마다 AAB를 만들었다(versionCode 27~32 사용, 초안 `play-aab`). 지금은 태그로만 만든다.
+- main 푸시는 테스트 APK(늘 테스트 광고)만 만든다. 워크플로 파일 이름은 바꾸지 않는다(실행 번호가 처음부터 다시 센다).
 - 업로드 키(.jks)와 비밀번호는 저장소 밖 안전한 곳에 백업한다. 잃어버리면 Play Console에서 업로드 키 재설정을 신청한다(플레이 앱 서명 사용 시).
 - 2026-12-14 만든 업로드 키 SHA-256: `8E:3B:20:36:71:47:A2:27:A7:26:7F:DD:A9:36:98:FE:9A:11:44:F5:C3:49:0E:9B:F1:03:82:53:4F:C8:25:29`
 
@@ -108,8 +115,10 @@ Firebase 기준: https://firebase.google.com/docs/android/play-data-disclosure
 **실제 광고 ID를 넣은 뒤에는 내 광고를 절대 직접 누르지 않는다.** (계정이 정지될 수 있다)
 
 1. https://admob.google.com 에서 계정을 만들고 **앱 추가** → 안드로이드 → (스토어에 올린 뒤라면) 앱 검색, 아직이면 "아니요"로 추가.
-2. 앱 ID(`ca-app-pub-숫자~숫자`)를 `android/app/src/main/res/values/strings.xml`의 `admob_app_id`에 넣는다.
-3. **광고 단위 → 보상형** 을 하나 만들고, 광고 단위 ID(`ca-app-pub-숫자/숫자`)를 `src/ads.js` 맨 위 `REWARDED_AD_ID`에 넣는다. 같은 곳의 `TESTING`을 `false`로 바꾼다.
+2. 앱 ID(`ca-app-pub-숫자~숫자`)를 `android/app/build.gradle` 맨 위 `ADMOB_APP_ID_REAL`에 넣는다.
+3. **광고 단위 → 보상형** 을 하나 만들고, 광고 단위 ID(`ca-app-pub-숫자/숫자`)를 `src/ads.js` 맨 위 `REAL_REWARDED_AD_ID`에 넣는다.
+   - 둘은 같이 넣어야 한다(하나만 넣으면 `npm test`가 실패한다).
+   - 넣어도 **테스트 APK(main 푸시)는 늘 테스트 광고**다. 실제 광고는 출시 태그로 만든 플레이용 AAB에서만 나온다(`Capacitor.DEBUG`로 구분, `test/release.test.js`가 검사).
 4. **app-ads.txt**: AdMob이 알려 주는 한 줄을 개발자 웹사이트 **최상위 주소**에 올려야 수익이 제대로 들어온다.
    - **완료**: `dhsayhoho.github.io` 저장소에 올려 두었다 → `https://dhsayhoho.github.io/app-ads.txt`
    - 개발자 계정 하나에 파일 하나라서 앞으로 낼 다른 게임도 같이 쓴다.
@@ -125,9 +134,10 @@ Firebase 기준: https://firebase.google.com/docs/android/play-data-disclosure
 앱에 넣어 둔 광고 설정 (13세 이상 대상): 아동 대상 표시 끔, 유럽 미성년자 표시 끔, 광고 내용 등급 상한 **PG(보호자 지도)**.
 
 ## 8. 업데이트할 때
-1. 게임 코드를 고친다.
-2. `android/app/build.gradle`의 `versionCode`를 1 올리고(`1` → `2`), `versionName`도 바꾼다(`1.0.0` → `1.0.1`).
-3. `npm run sync` → Android Studio에서 같은 업로드 키로 AAB를 다시 만든다 → Play Console에 새 버전으로 올린다.
+1. 게임을 고치고 `npm run check` 통과 → main에 푸시 (테스트 APK로 폰에서 확인).
+2. 출시할 때 다음 버전 태그를 붙여 푸시한다: `git tag decalco-v1.0.2 && git push origin decalco-v1.0.2`
+3. 초안 릴리스 `decalco-v1.0.2`의 AAB를 Play Console에 새 버전으로 올린다. 프로덕션은 **단계적 출시**(예: 20% → 이상 없으면 100%)로 낸다. 플레이에는 되돌리기가 없어서, 문제가 생기면 출시를 멈추고 다음 번호로 고친 버전을 낸다.
+4. 웹 버전은 `npm run release:web` → 홈페이지 저장소 푸시 (게임을 바꿀 때마다).
 
 ## 참고: 설정해 둔 것
 - 앱 ID: `com.dhsayhoho.decalco` (**처음 올린 뒤에는 바꿀 수 없다.** 바꾸려면 첫 업로드 전에 `capacitor.config.json`과 `android/app/build.gradle`을 고친다.)

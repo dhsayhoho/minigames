@@ -4,6 +4,5 @@
     <string name="title_activity_main">데칼코</string>
     <string name="package_name">com.dhsayhoho.decalco</string>
     <string name="custom_url_scheme">com.dhsayhoho.decalco</string>
-    <!-- AdMob 앱 ID. 지금 값은 구글 공식 테스트용. 출시 전에 내 AdMob 앱 ID(ca-app-pub-...~...)로 바꾼다 -->
-    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+    <!-- AdMob 앱 ID(admob_app_id)는 android/app/build.gradle 이 빌드 종류마다 넣는다 (테스트 빌드 = 구글 테스트 ID) -->
 </resources>

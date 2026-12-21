@@ -1,21 +1,24 @@
-# main에 푸시할 때마다 검사(test)를 돌리고, 통과하면 테스트용 APK를 만들어 Releases의 "test-build"에 올린다.
-# 폰에서 https://github.com/dhsayhoho/minigames/releases/tag/test-build 를 열어 APK를 받아 설치한다.
-# (디버그 서명이라 구글 플레이 업로드용은 아니다.)
-# 저장소 Secrets에 업로드 키(UPLOAD_KEYSTORE_B64, UPLOAD_KEYSTORE_PASSWORD)가 있으면 플레이용 AAB도 만들어
-# 비공개 초안 릴리스 "play-aab"(저장소 주인만 보임)에 올린다. 키가 없으면 그 단계는 건너뛴다.
+# 1) main에 푸시: 검사(test) → 통과하면 테스트용 APK(늘 테스트 광고)를 Releases의 "test-build"에 올린다.
+#    폰에서 https://github.com/dhsayhoho/minigames/releases/tag/test-build 를 열어 APK를 받아 설치한다.
+# 2) 출시 태그 decalco-v1.2.3 푸시: 검사 → 업로드 키로 서명한 플레이용 AAB를 만들어
+#    비공개 초안 릴리스 "decalco-v1.2.3"(저장소 주인만 보임)에 올린다. versionName 1.2.3, versionCode 10203.
+#    업로드 키는 Secrets(UPLOAD_KEYSTORE_B64, UPLOAD_KEYSTORE_PASSWORD)에만 있다.
+# 주의: 이 파일 이름은 바꾸지 않는다 (테스트 APK의 versionCode가 실행 번호라서 처음부터 다시 센다).
 name: "데칼코: 검사 + 테스트 APK + 플레이 AAB"
 
 on:
   push:
     branches: [main]
     paths: ["decalco/**", ".github/workflows/android-apk.yml"]
+    tags: ["decalco-v*"]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+# main 푸시끼리만 앞의 것을 취소한다. 출시 태그 빌드는 main 빌드에 취소되지 않는다
 concurrency:
-  group: android-apk
+  group: android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -53,13 +56,33 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     env:
-      VERSION_CODE: ${{ github.run_number }}
       HAS_UPLOAD_KEY: ${{ secrets.UPLOAD_KEYSTORE_B64 != '' }}
+      # 플레이에 이미 올린 가장 큰 versionCode(32) 보다 커야 한다. 1.0.1 = 10001 이라 태그 방식은 늘 크다
+      PLAY_MIN_VERSION_CODE: 33
     defaults:
       run:
         working-directory: decalco
     steps:
       - uses: actions/checkout@v5
+
+      - name: Version (tag decalco-vX.Y.Z → X.Y.Z / X*10000+Y*100+Z, otherwise dev build)
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/decalco-v* ]]; then
+            V="${GITHUB_REF_NAME#decalco-v}"
+            if ! [[ "$V" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then echo "::error::태그는 decalco-v1.2.3 꼴이어야 합니다: $GITHUB_REF_NAME"; exit 1; fi
+            MA=${BASH_REMATCH[1]}; MI=${BASH_REMATCH[2]}; PA=${BASH_REMATCH[3]}
+            if (( MI > 99 || PA > 99 )); then echo "::error::부·수 번호는 0~99"; exit 1; fi
+            CODE=$(( MA * 10000 + MI * 100 + PA ))
+            if (( CODE < PLAY_MIN_VERSION_CODE )); then echo "::error::versionCode $CODE 가 플레이에 올린 번호보다 작습니다"; exit 1; fi
+            if [[ "$HAS_UPLOAD_KEY" != "true" ]]; then echo "::error::업로드 키 Secrets가 없습니다"; exit 1; fi
+            echo "IS_RELEASE=true" >> "$GITHUB_ENV"
+            echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+            echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          else
+            echo "IS_RELEASE=false" >> "$GITHUB_ENV"
+            echo "VERSION_NAME=dev-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+            echo "VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
+          fi
 
       - uses: actions/setup-node@v5
         with:
@@ -77,22 +100,33 @@ jobs:
           npm ci
           npm run sync
 
+      # ---- 테스트 APK (main 푸시) ----
       - name: Build debug APK
+        if: env.IS_RELEASE == 'false'
         working-directory: decalco/android
         run: ./gradlew assembleDebug --no-daemon
 
-      - name: Rename APK
+      - name: Check the test APK uses Google's test AdMob app ID
+        if: env.IS_RELEASE == 'false'
         run: |
-          VER=$(grep -m1 versionName android/app/build.gradle | sed 's/.*"\(.*\)".*/\1/')
-          cp android/app/build/outputs/apk/debug/app-debug.apk "decalco-test-${VER}-${GITHUB_SHA::7}.apk"
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT2" dump resources android/app/build/outputs/apk/debug/app-debug.apk | grep -A1 'string/admob_app_id' | tee /dev/stderr \
+            | grep -q 'ca-app-pub-3940256099942544~3347511713' || { echo "::error::테스트 APK에 테스트용 AdMob 앱 ID가 없습니다"; exit 1; }
+
+      - name: Rename APK
+        if: env.IS_RELEASE == 'false'
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk "decalco-test-${VERSION_NAME}.apk"
           ls -la *.apk
 
       - uses: actions/upload-artifact@v4
+        if: env.IS_RELEASE == 'false'
         with:
           name: decalco-test-apk
           path: "decalco/*.apk"
 
       - name: Publish to the test-build release
+        if: env.IS_RELEASE == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -101,9 +135,9 @@ jobs:
             --title "테스트 빌드 (폰 설치용)" \
             --notes "커밋 ${GITHUB_SHA::7} 기준 테스트용 APK. 폰에서 APK를 눌러 내려받고 설치하세요. 처음엔 '출처를 알 수 없는 앱 설치'를 허용해야 합니다. 광고는 구글 테스트 광고가 나옵니다."
 
-      # 3) 플레이용 AAB (업로드 키가 Secrets에 있을 때만)
+      # ---- 플레이용 AAB (출시 태그) ----
       - name: Build Play AAB (upload key)
-        if: env.HAS_UPLOAD_KEY == 'true'
+        if: env.IS_RELEASE == 'true'
         working-directory: decalco/android
         env:
           UPLOAD_KEYSTORE_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
@@ -112,15 +146,23 @@ jobs:
           echo "$UPLOAD_KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/upload.jks"
           UPLOAD_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks" ./gradlew bundleRelease --no-daemon
           rm -f "$RUNNER_TEMP/upload.jks"
-          VER=$(grep -m1 versionName app/build.gradle | sed 's/.*"\(.*\)".*/\1/')
-          cp app/build/outputs/bundle/release/app-release.aab "../decalco-play-${VER}-v${VERSION_CODE}.aab"
+          cp app/build/outputs/bundle/release/app-release.aab "../decalco-play-${VERSION_NAME}-v${VERSION_CODE}.aab"
 
-      - name: Publish AAB to the private draft release
-        if: env.HAS_UPLOAD_KEY == 'true'
+      - name: Which ads does this AAB show?
+        if: env.IS_RELEASE == 'true'
+        run: |
+          RES=$(unzip -p decalco-play-*.aab base/resources.pb | strings | grep -m1 -o 'ca-app-pub-[0-9]*~[0-9]*' || true)
+          [ -n "$RES" ] || { echo "::error::AAB에서 AdMob 앱 ID를 찾지 못했습니다"; exit 1; }
+          if [ "$RES" = "ca-app-pub-3940256099942544~3347511713" ]; then ADS="테스트 광고 (실제 AdMob ID 아직 없음)"; else ADS="실제 광고 (앱 ID $RES)"; fi
+          echo "ADS_NOTE=$ADS" >> "$GITHUB_ENV"
+          echo "광고: $ADS"
+
+      - name: Publish AAB to a private draft release for this tag
+        if: env.IS_RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete play-aab --yes || true
-          gh release create play-aab *.aab --draft --target "$GITHUB_SHA" \
-            --title "플레이 업로드용 AAB (비공개)" \
-            --notes "커밋 ${GITHUB_SHA::7}, versionCode ${VERSION_CODE}. Play Console의 테스트 트랙에 이 .aab 파일을 올리세요. 초안이라 저장소 주인만 볼 수 있습니다."
+          gh release delete "$GITHUB_REF_NAME" --yes || true
+          gh release create "$GITHUB_REF_NAME" *.aab --draft --verify-tag \
+            --title "데칼코 ${VERSION_NAME} (플레이 업로드용, 비공개)" \
+            --notes "버전 ${VERSION_NAME} (versionCode ${VERSION_CODE}), 커밋 ${GITHUB_SHA::7}. 광고: ${ADS_NOTE}. Play Console에 이 .aab 파일을 올리세요. 초안이라 저장소 주인만 볼 수 있습니다."

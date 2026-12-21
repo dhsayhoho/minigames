@@ -4,11 +4,12 @@
   'use strict';
 
   // ===== 출시 전에 바꿀 곳 =====
-  // 지금 값은 구글이 공개한 "테스트용" 보상형 광고 단위 ID다. 실제 수익이 나지 않고 계정 정지 위험도 없다.
-  // AdMob에서 보상형 광고 단위를 만든 뒤 그 ID(ca-app-pub-.../...)로 바꾸고 TESTING 을 false 로 바꾼다.
-  // 앱 ID는 android/app/src/main/res/values/strings.xml 의 admob_app_id 에서 따로 바꾼다.
-  const REWARDED_AD_ID = 'ca-app-pub-3940256099942544/5224354917';
-  const TESTING = true;
+  // REAL_REWARDED_AD_ID: AdMob에서 만든 내 보상형 광고 단위 ID(ca-app-pub-.../...). 비어 있으면 늘 테스트 광고.
+  // 앱 ID는 android/app/build.gradle 의 ADMOB_APP_ID_REAL 에 따로 넣는다.
+  // 테스트 빌드(debug APK, 폰 설치용)는 실제 ID를 넣어도 늘 테스트 광고가 나온다 → 내 광고를 눌러 계정이 정지될 일이 없다.
+  // 실제 광고는 플레이용(release) 빌드에서만 나온다. 구분은 Capacitor 가 알려 주는 Capacitor.DEBUG(디버그 빌드면 true)로 한다.
+  const TEST_REWARDED_AD_ID = 'ca-app-pub-3940256099942544/5224354917'; // 구글 공식 테스트 ID
+  const REAL_REWARDED_AD_ID = '';
   // 동의 팝업을 한국에서 시험해 보려면: true 로 바꾸고 TEST_DEVICE_IDS 에 내 폰의 테스트 기기 ID를 넣는다.
   // (ID는 앱을 처음 실행하면 Android Studio Logcat에 "Use new ConsentDebugSettings.Builder().addTestDeviceHashedId(...)" 로 나온다)
   // 그러면 유럽 사용자인 것처럼 동의 팝업이 뜬다. 출시 전에는 반드시 false.
@@ -18,6 +19,8 @@
 
   const cap = root.Capacitor;
   const AdMob = cap && cap.Plugins && cap.Plugins.AdMob;
+  const TESTING = !REAL_REWARDED_AD_ID || !cap || cap.DEBUG !== false;
+  const REWARDED_AD_ID = TESTING ? TEST_REWARDED_AD_ID : REAL_REWARDED_AD_ID;
   const isNative = !!(AdMob && cap.isNativePlatform && cap.isNativePlatform());
   // 웹은 광고 없음. 주소 끝에 ?testads 를 붙이면 시험용 가짜 광고로 흐름만 확인할 수 있다
   const fakeAds = !isNative && /[?&]testads\b/.test(root.location ? root.location.search : '');
@@ -145,5 +148,6 @@
     isNative: () => isNative,
     available: () => isNative || fakeAds,
     privacyOptionsRequired: () => privacyRequired,
+    testing: () => TESTING, // 검사용: 지금 테스트 광고인지
   };
 })(window);

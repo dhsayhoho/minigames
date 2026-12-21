@@ -1,15 +1,24 @@
 apply plugin: 'com.android.application'
 
+// ===== AdMob 앱 ID =====
+// ADMOB_APP_ID_REAL: 내 AdMob 앱 ID(ca-app-pub-...~...). 비어 있으면 플레이용도 구글 테스트 ID를 쓴다.
+// 테스트 빌드(debug)는 늘 구글 테스트 ID. 광고 단위 ID는 src/ads.js 의 REAL_REWARDED_AD_ID.
+def ADMOB_APP_ID_TEST = 'ca-app-pub-3940256099942544~3347511713'
+def ADMOB_APP_ID_REAL = ''
+
 android {
     namespace = "com.dhsayhoho.decalco"
+    buildFeatures { resValues true } // 빌드 종류별 AdMob 앱 ID (아래 buildTypes)
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.dhsayhoho.decalco"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // 구글 플레이는 올릴 때마다 versionCode가 커져야 한다. GitHub Actions가 실행 번호를 넣어 준다 (PC 빌드는 1)
+        // 버전은 GitHub Actions가 넣어 준다 (.github/workflows/android-apk.yml).
+        //   플레이용: 태그 decalco-v1.2.3 → versionName "1.2.3", versionCode 10203 (주×10000 + 부×100 + 수)
+        //   테스트 APK: versionName "dev-커밋", versionCode = 실행 번호. PC 빌드는 1 / "dev"
         versionCode((System.getenv('VERSION_CODE') ?: '1').toInteger())
-        versionName "1.0.0"
+        versionName(System.getenv('VERSION_NAME') ?: 'dev')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -41,9 +50,11 @@ android {
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
+            resValue 'string', 'admob_app_id', ADMOB_APP_ID_TEST
         }
         release {
             if (uploadStore) signingConfig signingConfigs.release
+            resValue 'string', 'admob_app_id', ADMOB_APP_ID_REAL ?: ADMOB_APP_ID_TEST
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
