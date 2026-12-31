@@ -9,7 +9,7 @@
   // 테스트 빌드(debug APK, 폰 설치용)는 실제 ID를 넣어도 늘 테스트 광고가 나온다 → 내 광고를 눌러 계정이 정지될 일이 없다.
   // 실제 광고는 플레이용(release) 빌드에서만 나온다. 구분은 Capacitor 가 알려 주는 Capacitor.DEBUG(디버그 빌드면 true)로 한다.
   const TEST_REWARDED_AD_ID = 'ca-app-pub-3940256099942544/5224354917'; // 구글 공식 테스트 ID
-  const REAL_REWARDED_AD_ID = '';
+  const REAL_REWARDED_AD_ID = 'ca-app-pub-8994981421049988/3307182279';
   // 동의 팝업을 한국에서 시험해 보려면: true 로 바꾸고 TEST_DEVICE_IDS 에 내 폰의 테스트 기기 ID를 넣는다.
   // (ID는 앱을 처음 실행하면 Android Studio Logcat에 "Use new ConsentDebugSettings.Builder().addTestDeviceHashedId(...)" 로 나온다)
   // 그러면 유럽 사용자인 것처럼 동의 팝업이 뜬다. 출시 전에는 반드시 false.

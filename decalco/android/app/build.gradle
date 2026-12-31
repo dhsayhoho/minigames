@@ -4,7 +4,7 @@ apply plugin: 'com.android.application'
 // ADMOB_APP_ID_REAL: 내 AdMob 앱 ID(ca-app-pub-...~...). 비어 있으면 플레이용도 구글 테스트 ID를 쓴다.
 // 테스트 빌드(debug)는 늘 구글 테스트 ID. 광고 단위 ID는 src/ads.js 의 REAL_REWARDED_AD_ID.
 def ADMOB_APP_ID_TEST = 'ca-app-pub-3940256099942544~3347511713'
-def ADMOB_APP_ID_REAL = ''
+def ADMOB_APP_ID_REAL = 'ca-app-pub-8994981421049988~5349435419'
 
 android {
     namespace = "com.dhsayhoho.decalco"
