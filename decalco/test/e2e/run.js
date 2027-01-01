@@ -438,6 +438,87 @@ it('통계: 단계 중간에 나감, 따라하기 진행, 광고 제안·거절'
   await ctx.close();
 });
 
+it('중간에 나가거나 앱을 내려도: 시간이 안 줄고, 결과 카드·광고가 엉뚱한 데 뜨지 않고, 두 손가락도 안전', async ({ browser, base }) => {
+  const ctx = await browser.newContext({ ...PHONE });
+  await ctx.addInitScript(() => {
+    let hidden = false; const L = {}; window.__shown = 0;
+    Object.defineProperty(document, 'hidden', { get: () => hidden });
+    window.__hide = (h) => { hidden = h; document.dispatchEvent(new Event('visibilitychange')); };
+    const fire = (ev) => (L[ev] || []).forEach((f) => f({}));
+    const AdMob = {
+      initialize: async () => {}, requestConsentInfo: async () => ({ canRequestAds: true }),
+      prepareRewardVideoAd: () => new Promise((r) => setTimeout(() => r({}), window.__slow || 0)),
+      // 광고가 닫혔다는 신호가 앱 화면이 돌아오기 전에 오는 순서
+      showRewardVideoAd: async () => { window.__shown++; window.__hide(true); setTimeout(() => { fire('onRewardedVideoAdReward'); fire('onRewardedVideoAdDismissed'); setTimeout(() => window.__hide(false), 300); }, 1500); return {}; },
+      addListener: (ev, fn) => { (L[ev] = L[ev] || []).push(fn); return { remove: async () => { L[ev] = L[ev].filter((f) => f !== fn); } }; },
+    };
+    window.__slow = +localStorage.getItem('__slow') || 0;
+    window.Capacitor = { isNativePlatform: () => true, Plugins: { AdMob, App: { addListener: () => {}, exitApp: () => {} } } };
+  });
+  const p = await ctx.newPage();
+  const card = () => p.evaluate(() => document.getElementById('overlay').classList.contains('show'));
+  const left = (v) => p.evaluate((v) => { const s = window.__decalco.st(); if (v) s.startedAt = Date.now() - (s.cfg.time - v) * 1000; return s.cfg.time - (Date.now() - s.startedAt) / 1000; }, v);
+
+  // 제한 시간: 2초 남기고 앱을 3.5초 내려도 시간 초과가 아니다
+  await start(p, base, 85, { hints: '0' });
+  await left(2); await p.evaluate(() => window.__hide(true)); await sleep(3500); await p.evaluate(() => window.__hide(false)); await sleep(200);
+  if (await card()) throw new Error('앱을 내린 동안 시간 초과가 됨');
+  // 광고를 보는 동안도 그대로 (더 늘지도 않는다)
+  await left(20); await p.click('#btn-hint'); await p.click('#btn-ad-hint'); await sleep(2400);
+  const t = await left();
+  if (t < 18 || t > 20.1) throw new Error('광고 뒤 남은 시간 (20초에서): ' + t.toFixed(1));
+
+  // 광고를 받는 동안 나가면 광고도 시간 초과도 뜨지 않는다
+  await p.evaluate(() => localStorage.setItem('__slow', '1500'));
+  await p.goto(base + '?e2e'); await p.evaluate(() => { localStorage.setItem('mirror.hints', '0'); }); await p.reload();
+  await p.click('#btn-start'); await sleep(150);
+  await p.click('#btn-hint'); await p.click('#btn-ad-hint'); await p.click('#btn-hint'); await sleep(50);
+  if (!/불러오는 중/.test(await p.textContent('#toast'))) throw new Error('광고 받는 중 안내가 없음');
+  await left(2); await p.click('#btn-home'); await sleep(3500);
+  if (await p.evaluate(() => window.__shown)) throw new Error('나간 뒤에 광고가 뜸');
+  if (await card()) throw new Error('나간 뒤에 시간 초과 카드가 뜸');
+
+  // 정답 직후 나가서 바로 이어서 하기: 지난 결과 카드가 새 판에 뜨지 않는다
+  await p.evaluate(() => localStorage.removeItem('__slow'));
+  await start(p, base, 1);
+  const s = await G(p).st(), L = await G(p).L(), P = require('../../src/puzzle.js');
+  const ids = s.pieces.map((x, i) => (x.answer ? i : -1)).filter((i) => i >= 0), [a, b] = ids.map((i) => s.pieces[i].cells);
+  let at = null;
+  for (let dy = -9; dy <= 9 && !at; dy++) for (let dx = -9; dx <= 9 && !at; dx++) { const r = P.combine(a, b, dx, dy); if (!r.overlap && r.touching && P.symmetryAxes(r.cells).length) at = { dx, dy }; }
+  const gx = Math.round(L.board.w / L.S / 2) - 1, gy = Math.round(L.board.h / L.S / 2) - 1;
+  await drag(p, ids[0], a[0], gx, gy); await drag(p, ids[1], b[0], gx + at.dx, gy + at.dy);
+  await p.click('#btn-check'); await p.click('#btn-home'); await p.click('#btn-start'); await sleep(1500);
+  if ((await G(p).st()).level !== 2) throw new Error('이어서 하기가 2단계가 아님');
+  if (await card()) throw new Error('지난 판의 결과 카드가 새 판에 뜸');
+
+  // 조각을 끄는 동안 다른 손가락이 닿아도 먼저 끌던 조각이 공중에 남지 않는다
+  await start(p, base, 10);
+  const two = await p.evaluate(async () => {
+    const st = document.getElementById('stage'), R = st.getBoundingClientRect(), [q, o] = window.__decalco.st().pieces;
+    st.setPointerCapture = () => {};
+    const ev = (t, el, id, x, y) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: id, isPrimary: id === 1, clientX: R.left + x, clientY: R.top + y }));
+    const x = q.vis.tx + 5, y = q.vis.ty + 5;
+    ev('pointerdown', q.path, 1, x, y); ev('pointermove', st, 1, x, y - 100); ev('pointermove', st, 1, x, y - 220);
+    ev('pointerdown', o.path, 2, o.vis.tx + 5, o.vis.ty + 5); ev('pointerup', st, 2, o.vis.tx + 5, o.vis.ty + 5); ev('pointerup', st, 1, x, y - 220);
+    return q.loc + (q.g.classList.contains('dragging') ? ' 끌리는 중' : '');
+  });
+  if (two !== 'board') throw new Error('두 손가락: ' + two);
+
+  // 조각이 아래 칸으로 돌아가는 중에 돌려도 칸 가운데에 그려진다
+  await start(p, base, 52);
+  await p.evaluate(() => { const s = window.__decalco.st(); s.pieces.forEach((q, i) => { if (i < 2) { q.loc = 'board'; q.x = 1 + i * 5; q.y = 3; } }); document.getElementById('btn-reset').click(); });
+  await sleep(40);
+  const off = await p.evaluate(async () => {
+    const s = window.__decalco.st(), L = window.__decalco.L(), P = window.Puzzle, long = (q) => { const z = P.size(q.cells); return Math.abs(z.w - z.h); };
+    const q = s.selected = s.pieces.reduce((m, x) => (long(x) > long(m) ? x : m));
+    document.getElementById('btn-rotate').click(); await new Promise((r) => setTimeout(r, 500));
+    const k = L.slots[q.slot], z = P.size(q.cells);
+    return Math.hypot(q.vis.tx + z.w * q.vis.sc / 2 - k.x - k.w / 2, q.vis.ty + z.h * q.vis.sc / 2 - k.y - k.h / 2);
+  });
+  if (off > 1) throw new Error('돌린 조각이 칸에서 어긋남: ' + off.toFixed(0) + 'px');
+  await ctx.close();
+});
+
 it('키보드 조작 (PC)', async ({ browser, base }) => {
   const ctx = await browser.newContext(PC); const p = await ctx.newPage();
   await start(p, base, 45);

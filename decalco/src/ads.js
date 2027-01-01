@@ -116,12 +116,14 @@
     });
   }
 
-  async function showRewarded() {
+  // still(): 아직 광고를 보여 줘도 되는지. 광고를 받는 동안 사용자가 떠났으면 띄우지 않고 undefined
+  async function showRewarded(still) {
     if (showing) return false;
     showing = true;
     try {
       if (!isNative) return fakeAds ? await showFake() : null;
       if (!loaded) await preload();
+      if (still && !still()) return undefined;
       if (!loaded) return null; // 광고를 못 받음 (오프라인 등)
       return await showNative();
     } finally {

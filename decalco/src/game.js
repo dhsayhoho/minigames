@@ -81,6 +81,7 @@
   };
 
   // ---------- 화면 전환 ----------
+  const inGame = () => $('game').classList.contains('active');
   function show(id) {
     document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
   }
@@ -222,7 +223,7 @@
       p.path = el('path', { fill: p.color }, p.inner);
       p.g._piece = p;
       drawPiece(p);
-      setVis(p, targetFor(p));
+      placeNow(p);
     }
     updateLabel();
   }
@@ -241,6 +242,9 @@
     p.vis = v;
     p.g.setAttribute('transform', `translate(${v.tx} ${v.ty}) scale(${v.sc})`);
   }
+
+  // 움직이던 것을 멈추고 바로 제자리에 (안 멈추면 예전 움직임이 새 위치를 덮어써 어긋난 채 남는다)
+  function placeNow(p) { cancelAnimationFrame(p.anim); setVis(p, targetFor(p)); }
 
   function animateTo(p, target, dur) {
     dur = dur || 180;
@@ -335,7 +339,7 @@
       p.y += (before.h - after.h) / 2;
     }
     drawPiece(p);
-    setVis(p, targetFor(p));
+    placeNow(p);
     sfx(kind);
     // 바뀐 모양에서 시작해 원래 자세로 돌아오는 짧은 모션
     p.inner.style.transition = 'none';
@@ -364,6 +368,13 @@
 
   stage.addEventListener('pointerdown', (e) => {
     if (!st || st.done) return;
+    if (drag) {
+      if (!e.isPrimary) return; // 끄는 동안 다른 손가락이 닿은 것은 무시한다 (먼저 끌던 조각이 공중에 남지 않게)
+      const q = drag.p; // 손을 뗀 신호를 놓친 경우: 끌던 조각을 제자리로
+      drag = null;
+      q.g.classList.remove('dragging');
+      animateTo(q, targetFor(q));
+    }
     const g = e.target.closest('.piece');
     if (!g) { select(null); return; }
     const p = g._piece;
@@ -511,9 +522,12 @@
     sfx('win');
     if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) { /* 무시 */ } }
 
+    // 결과 카드가 뜨기 전에 나가거나 다음 판을 시작했으면 띄우지 않는다 (새 판 위에 뜨면 '다음 단계'가 한 단계를 건너뛴다)
+    const me = st;
+    const later = (o) => setTimeout(() => { if (st === me && inGame()) showResult(o); }, 1100);
     // 연습 문제는 진행·별·힌트를 건드리지 않는다
     if (st.practice) {
-      setTimeout(() => showResult({ cells, axis, color: a.color, title: '연습 완료!', detail: '이제 실제 단계에서 해 봐요', home: true }), 1100);
+      later({ cells, axis, color: a.color, title: '연습 완료!', detail: '이제 실제 단계에서 해 봐요', home: true });
       return;
     }
 
@@ -531,7 +545,7 @@
 
     const notes = [st.wrong === 0 ? '첫 시도' : '오답 ' + st.wrong + '번',
       Math.round(elapsed) + '초', st.hintUsed ? '힌트 사용' : '힌트 없음'];
-    setTimeout(() => showResult({ cells, axis, color: a.color, title: '대칭 완성', stars, detail: notes.join(' · '), next: true }), 1100);
+    later({ cells, axis, color: a.color, title: '대칭 완성', stars, detail: notes.join(' · '), next: true });
   }
 
   // 완성 모습(두 조각 같은 색, 나머지 숨김, 대칭축)을 그린다. 화면 크기가 바뀌어 다시 그릴 때도 쓴다
@@ -631,7 +645,8 @@
     if (!st || !st.clockPausedAt) return;
     st.startedAt += Date.now() - st.clockPausedAt;
     st.clockPausedAt = 0;
-    if (!st.done) startTimer(true);
+    if (document.hidden) hiddenAt = Date.now(); // 광고가 닫히고 앱 화면이 돌아오기 직전: 나머지는 돌아올 때 뺀다
+    else if (!st.done && inGame()) startTimer(true);
   }
   const fmt = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 
@@ -665,9 +680,11 @@
     const wasRunning = st && !st.done;
     if (wasRunning) pauseClock();
     adPlaying = true;
-    window.Ads.showRewarded().then((earned) => {
+    // 광고를 받는 동안 나갔거나 문제를 풀었으면 광고를 띄우지 않는다 (undefined)
+    window.Ads.showRewarded(() => st === me && !st.done && inGame()).then((earned) => {
       adPlaying = false;
       if (st === me && wasRunning) resumeClock();
+      if (earned === undefined) return;
       if (earned) { sfx('hint'); onReward(); return; }
       if (earned === null) toast('광고를 불러오지 못했어요. 잠시 뒤 다시 해 주세요', 2200);
       else toast('광고를 끝까지 보면 받을 수 있어요', 2000);
@@ -752,13 +769,14 @@
     if (sol.same) return;
     partner.cells = sol.cells;
     drawPiece(partner);
-    setVis(partner, targetFor(partner));
+    placeNow(partner);
     partner.g.classList.remove('hint-flash'); void partner.g.getBBox(); partner.g.classList.add('hint-flash');
     if (partner.loc === 'board') setTimeout(() => { if (st && !st.done && partner.loc === 'board') { placeOnBoard(partner, 2.5, true); coachUpdate(); } }, 160);
   }
 
   function useHint() {
     if (!st || st.done) return;
+    if (adPlaying) return toast('광고를 불러오는 중이에요');
     if (st.cfg.boss) return toast('보스 문제는 힌트를 쓸 수 없어요');
     if (st.practice) return toast('연습에서는 힌트를 쓸 수 없어요');
     const step = nextHintStep();
@@ -1162,8 +1180,13 @@
   // 앱을 내렸다 돌아오면 그동안 흐른 시간은 빼 준다 (제한 시간이 백그라운드에서 줄지 않게)
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { hiddenAt = Date.now(); trackLeave('background'); return; }
-    if (hiddenAt && st && !st.done && !st.paused && !st.clockPausedAt) st.startedAt += Date.now() - hiddenAt;
+    const running = st && !st.done && !st.paused && !st.clockPausedAt && inGame();
+    if (document.hidden) {
+      trackLeave('background');
+      if (running) { hiddenAt = Date.now(); stopTimer(); } // 앱은 내려가 있어도 타이머가 계속 돌아서 직접 멈춘다
+      return;
+    }
+    if (hiddenAt && running) { st.startedAt += Date.now() - hiddenAt; startTimer(true); }
     hiddenAt = 0;
   });
 
