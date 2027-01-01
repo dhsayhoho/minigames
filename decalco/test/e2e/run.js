@@ -252,6 +252,28 @@ it('힌트 점선·대칭축은 늘 판 안에 (2-1, 3-12, 조각을 구석에 �
   await finish('두 조각이 판에 있을 때');
 });
 
+it('힌트 뒤 짝을 돌려 버려도: 힌트를 누르면 공짜로 점선 방향, 처음대로 해도 방향 유지 (3-13)', async ({ phone, base }) => {
+  const p = await phone();
+  await start(p, base, 53, { hints: '9' });
+  for (let i = 0; i < 4; i++) { await p.click('#btn-hint'); await sleep(250); }
+  // 점선 모양과 짝 조각 모양(방향 포함)이 같은가. 사라진 조각은 가짜뿐인가
+  const look = () => p.evaluate(() => { const s = window.__decalco.st(), L = window.__decalco.L(), P = window.Puzzle;
+    const g = [...document.querySelectorAll('#stage .hint-ghost')].map((e) => [Math.round(e.getAttribute('x') / L.S), Math.round(e.getAttribute('y') / L.S)]);
+    const ans = s.pieces.filter((x) => x.answer), b = ans.find((x) => x !== ans.find((y) => y.loc === 'board'));
+    return { ghosts: g.length, same: g.length > 0 && P.canon(g) === P.canon(b.cells), goneAnswer: ans.some((x) => x.gone), ok: P.canFormSymmetric(ans[0].cells, ans[1].cells, 'none'), hints: localStorage.getItem('mirror.hints'), i: s.pieces.indexOf(b) }; });
+  let v = await look();
+  if (!v.ghosts || !v.same || v.goneAnswer) throw new Error('힌트 직후: ' + JSON.stringify(v));
+  const left = v.hints, s = await G(p).st(), at = await pointOf(p, v.i, s.pieces[v.i].cells[0]);
+  await p.mouse.click(at.x, at.y); await sleep(350); await p.click('#btn-rotate'); await sleep(300);
+  v = await look();
+  if (v.same) throw new Error('돌렸는데 그대로임');
+  await p.click('#btn-hint'); await sleep(300); v = await look();
+  if (!v.same || v.hints !== left) throw new Error('힌트를 다시 눌러도 방향이 안 맞거나 힌트가 줄어듦: ' + JSON.stringify(v));
+  await p.click('#btn-rotate'); await sleep(250); await p.click('#btn-reset'); await sleep(350); v = await look();
+  if (!v.ok) throw new Error('처음대로 뒤 방향이 안 맞음');
+  if ((await solve(p)) !== '대칭 완성') throw new Error('3-13 못 풂');
+});
+
 it('시간 초과 → 다시 도전은 같은 문제', async ({ phone, base }) => {
   const p = await phone();
   await start(p, base, 81);

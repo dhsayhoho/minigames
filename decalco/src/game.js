@@ -774,13 +774,26 @@
     if (partner.loc === 'board') setTimeout(() => { if (st && !st.done && partner.loc === 'board') { placeOnBoard(partner, 2.5, true); coachUpdate(); } }, 160);
   }
 
+  // 방향 힌트를 이미 썼는데 짝 방향이 달라졌으면 다시 맞춘다. 맞출 게 없으면 false
+  function turnToHint() {
+    if (!st.hint.orient) return false;
+    const { anchor, partner } = hintPair(), sol = hintSolution(anchor, partner);
+    if (!sol || sol.same) return false;
+    orientPartner(partner, sol);
+    return true;
+  }
+
   function useHint() {
     if (!st || st.done) return;
     if (adPlaying) return toast('광고를 불러오는 중이에요');
     if (st.cfg.boss) return toast('보스 문제는 힌트를 쓸 수 없어요');
     if (st.practice) return toast('연습에서는 힌트를 쓸 수 없어요');
     const step = nextHintStep();
-    if (!step) return toast('더 줄 힌트가 없어요. 점선 자리에 짝 조각을 놓아 보세요', 2400);
+    if (!step) {
+      // 힌트를 다 쓴 뒤 짝을 돌려 버렸으면, 점선과 같은 방향으로 다시 맞춰 준다 (이미 산 힌트라 공짜)
+      if (turnToHint()) { sfx('hint'); coachUpdate(); return toast('짝 조각을 점선과 같은 방향으로 다시 맞췄어요 (무료)', 2400); }
+      return toast('더 줄 힌트가 없어요. 점선 자리에 짝 조각을 놓아 보세요', 2400);
+    }
     const cost = HINT_COST[step];
     if (hints() < cost) {
       if (adsAvailable()) return offerAdHint(step, cost);
@@ -927,6 +940,7 @@
       drawPiece(p);
       animateTo(p, targetFor(p), 220);
     }
+    turnToHint(); // '처음대로' 해도 방향 힌트로 맞춘 것은 잃지 않는다
     select(null);
     updateLabel();
     coachUpdate();
