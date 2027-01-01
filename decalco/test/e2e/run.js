@@ -329,6 +329,75 @@ it('앱 광고 흐름 (가짜 AdMob): 동의 → 미리 받기 → 보상, 힌�
   await ctx.close();
 });
 
+it('통계: 단계 중간에 나감, 따라하기 진행, 광고 제안·거절', async ({ browser, base }) => {
+  const ctx = await browser.newContext({ ...PHONE });
+  await ctx.addInitScript(() => {
+    const L = {}; window.__events = [];
+    const AdMob = {
+      initialize: async () => {}, requestConsentInfo: async () => ({ status: 'NOT_REQUIRED', canRequestAds: true }),
+      prepareRewardVideoAd: async (o) => ({ adUnitId: o.adId }),
+      // 진짜 광고처럼 화면을 덮는 동안 앱이 내려간 것으로 보인다
+      showRewardVideoAd: async () => { window.__hide(true); setTimeout(() => { window.__hide(false); (L.onRewardedVideoAdReward || []).forEach((f) => f({})); (L.onRewardedVideoAdDismissed || []).forEach((f) => f()); }, 200); return {}; },
+      addListener: (ev, fn) => { (L[ev] = L[ev] || []).push(fn); return { remove: async () => {} }; },
+    };
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', { get: () => hidden });
+    window.__hide = (h) => { hidden = h; document.dispatchEvent(new Event('visibilitychange')); };
+    window.Capacitor = { isNativePlatform: () => true, Plugins: { AdMob, FirebaseAnalytics: { logEvent: async (o) => { window.__events.push(JSON.parse(JSON.stringify(o))); } }, App: { addListener: (ev, fn) => { window.__back = fn; }, exitApp: () => {} } } };
+  });
+  const p = await ctx.newPage();
+  const ev = (name) => p.evaluate((n) => window.__events.filter((e) => e.name === n).map((e) => e.params), name);
+  const hide = () => p.evaluate(() => { window.__hide(true); window.__hide(false); });
+  const same = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: ${JSON.stringify(got)} (기대 ${JSON.stringify(want)})`); };
+
+  // 앱을 내림: 오답·힌트가 그대로면 한 번만, 달라지면 다시
+  await start(p, base, 30, { hints: '1' });
+  await sleep(1200);
+  await hide(); await hide();
+  let lv = await ev('level_leave');
+  same('내림 1번', lv.map((e) => [e.level, e.chapter, e.why, e.wrong, e.hints_spent]), [[30, 2, 'background', 0, 0]]);
+  if (!(lv[0].seconds >= 1 && lv[0].seconds <= 20)) throw new Error('나갈 때까지 걸린 시간: ' + lv[0].seconds);
+  await p.click('#btn-hint'); await sleep(200);
+  await hide();
+  same('힌트 쓰고 내림', (await ev('level_leave')).map((e) => e.hints_spent), [0, 1]);
+
+  // 광고 제안 → 거절 → 다시 제안 → 봄. 광고가 덮는 동안은 '나감'이 아니다
+  await p.click('#btn-hint'); await sleep(150); await p.evaluate(() => window.__back()); await sleep(150);
+  same('제안', (await ev('ad_offer')).map((e) => [e.nth, e.of]), [[1, 1]]);
+  same('거절', (await ev('ad_decline')).map((e) => [e.level, e.nth, e.of]), [[30, 1, 1]]);
+  await p.click('#btn-hint'); await sleep(150); await p.click('#btn-ad-hint'); await sleep(900);
+  same('본 것은 거절 아님', [(await ev('ad_offer')).length, (await ev('ad_decline')).length, (await ev('ad_reward')).length], [2, 1, 1]);
+
+  // 나가기 버튼. 타이틀에서 앱을 내리는 것은 단계 이탈이 아니다
+  await p.click('#btn-home'); await sleep(150); await hide();
+  same('나가기', (await ev('level_leave')).map((e) => e.why), ['background', 'background', 'home']);
+
+  // 깬 뒤에는 나가도 이탈이 아니다
+  await start(p, base, 2);
+  if ((await solve(p)) !== '대칭 완성') throw new Error('2단계 못 풂');
+  await hide();
+  same('깬 뒤', await ev('level_leave'), []);
+
+  // 여러 편짜리를 중간에 그만 보기: 2/3 에서 거절
+  await start(p, base, 3, { hints: '1' });
+  await p.click('#btn-hint'); await sleep(300); await p.click('#btn-hint'); await sleep(300);
+  await p.click('#btn-ad-hint'); await sleep(1200); await p.click('#btn-ad-cancel'); await sleep(200);
+  same('중간 거절', [(await ev('ad_offer')).map((e) => e.nth), (await ev('ad_decline')).map((e) => [e.nth, e.of])], [[1, 2], [[2, 3]]]);
+  same('광고가 덮는 동안은 나감 아님', await ev('level_leave'), []); // 이 판은 아직 나간 기록이 없어 걸러지지 않는다
+
+  // 처음 따라하기: 1 → 2 → 3 을 한 번씩. 연습 문제는 아무것도 안 보낸다
+  await p.evaluate(() => localStorage.clear()); await p.reload();
+  await p.click('#btn-start'); await sleep(300); await closeCards(p); await sleep(200);
+  same('따라하기 시작', (await ev('tutorial_step')).map((e) => e.stage), [1]);
+  if ((await solve(p)) !== '대칭 완성') throw new Error('따라하기 못 풂');
+  same('따라하기 끝', (await ev('tutorial_step')).map((e) => e.stage), [1, 2, 3]);
+  await p.reload(); await p.click('#btn-howto'); await sleep(200);
+  await p.evaluate(() => document.querySelector('#howto-list button').click()); await sleep(250); await closeCards(p);
+  await hide(); await p.click('#btn-home'); await sleep(150);
+  same('연습은 안 보냄', await p.evaluate(() => window.__events.length), 0);
+  await ctx.close();
+});
+
 it('키보드 조작 (PC)', async ({ browser, base }) => {
   const ctx = await browser.newContext(PC); const p = await ctx.newPage();
   await start(p, base, 45);

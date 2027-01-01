@@ -79,7 +79,7 @@ Android Studio 위쪽의 ▶(Run) 버튼을 누른다.
 | 정부·금융·건강 앱 | 해당 없음 |
 
 ### 데이터 보안 답변 (AdMob, Firebase 애널리틱스 때문에 필요)
-AdMob(광고)과 Firebase 애널리틱스(플레이 통계: 단계 시작·클리어·별·시간 초과·힌트·광고 보상)가 수집하는 것은 앱이 수집하는 것으로 신고해야 한다.
+AdMob(광고)과 Firebase 애널리틱스(플레이 통계: 단계 시작·클리어·별·시간 초과·중간에 나감·따라하기 진행·힌트·광고 제안/거절/보상)가 수집하는 것은 앱이 수집하는 것으로 신고해야 한다.
 Firebase 기준: https://firebase.google.com/docs/android/play-data-disclosure
 일반적으로 아래처럼 답한다. 정확한 기준은 구글의 안내 https://developers.google.com/admob/android/privacy/play-data-disclosure 를 보고 확인한다.
 

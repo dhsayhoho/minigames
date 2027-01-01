@@ -9,7 +9,7 @@
 | `src/puzzle.js` | 퍼즐 생성·판정. 화면과 무관, node에서 바로 require. `puzzleFor(level)`, `practicePuzzle(ch)`, `levelConfig(level)` |
 | `src/game.js` | 화면·조작(터치/마우스/키보드)·판정·별·힌트·타이머·튜토리얼·연습·뒤로가기 |
 | `src/ads.js` | 보상형 광고 (앱: AdMob, 웹: 없음, `?testads`: 가짜). 테스트 빌드(debug)는 늘 테스트 광고, 실제 광고는 `REAL_REWARDED_AD_ID`가 있을 때 release 빌드에서만 |
-| `src/analytics.js` | 플레이 통계 (앱만, Firebase 애널리틱스: level_start/level_clear/level_timeup/hint_use/ad_reward). 웹은 안 보냄. 연습은 안 보냄 |
+| `src/analytics.js` | 플레이 통계 (앱만, Firebase 애널리틱스: level_start/level_clear/level_timeup/level_leave/tutorial_step/hint_use/ad_offer/ad_decline/ad_reward). 웹은 안 보냄. 연습은 안 보냄 |
 | `src/sound.js` | 효과음 (Web Audio 합성, 파일 없음) |
 | `web/` | 웹 전용: manifest, 서비스 워커(`sw.js`), 설치 버튼(`pwa.js`), 아이콘 |
 | `scripts/build-web.js` | 앱용 `www/` / 웹용 `dist-web/` 빌드 |

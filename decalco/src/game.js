@@ -478,6 +478,25 @@
     window.Analytics.log(name, Object.assign({ level: st.level, chapter: ch > 5 ? 6 : ch, pieces: st.pieces.length }, extra || {}));
   }
 
+  // 단계를 못 깬 채 나감 (이탈 신호). why: home = 나가기 버튼·뒤로가기, background = 앱을 내림.
+  // 앱을 끄면 알려 주는 신호가 따로 없어서 내릴 때 보낸다. 잠깐 내렸다 돌아온 것도 섞이므로,
+  // 볼 때는 '나간 뒤 같은 단계를 안 깬 사람'으로 센다. 내렸다 켰다 해도 오답·힌트가 그대로면 한 번만 보낸다
+  function trackLeave(why) {
+    if (!st || st.done || adPlaying || !$('game').classList.contains('active')) return;
+    const spent = st.hintSpent || 0, key = why + '/' + st.wrong + '/' + spent;
+    if (st.leaveKey === key) return;
+    st.leaveKey = key;
+    const seconds = st.paused ? 0 : Math.round(((st.clockPausedAt || Date.now()) - st.startedAt) / 1000);
+    track('level_leave', { why, seconds, wrong: st.wrong, hints_spent: spent });
+  }
+
+  // 따라하기(1-1)가 어디까지 갔는지: 1 첫 조각 올리기, 2 짝 붙이기, 3 정답 누르기. 단계마다 한 번만
+  function trackCoach(n) {
+    if (st.coachMax >= n) return;
+    st.coachMax = n;
+    track('tutorial_step', { stage: n });
+  }
+
   function win(a, b, cells, axis) {
     st.done = true;
     stopTimer();
@@ -637,12 +656,15 @@
     play();
   }
 
+  let adPlaying = false; // 광고가 화면을 덮으면 앱이 내려간 것처럼 보여서, 그동안은 '나감'으로 세지 않는다
   function watchAd(onReward, onStop) {
     if (!window.Ads) return toast('광고를 쓸 수 없어요');
     const me = st;
     const wasRunning = st && !st.done;
     if (wasRunning) pauseClock();
+    adPlaying = true;
     window.Ads.showRewarded().then((earned) => {
+      adPlaying = false;
       if (st === me && wasRunning) resumeClock();
       if (earned) { sfx('hint'); onReward(); return; }
       if (earned === null) toast('광고를 불러오지 못했어요. 잠시 뒤 다시 해 주세요', 2200);
@@ -800,10 +822,13 @@
     $('btn-ad-hint').textContent = cost > 1 ? `▶ 광고 ${cost}번 보고 힌트 받기` : '▶ 광고 보고 힌트 받기';
     $('btn-ad-cancel').textContent = '다음에';
     adNext = null;
+    adOffer = { step, nth: 1, of: cost };
+    track('ad_offer', adOffer);
     $('adoffer').classList.add('show');
   }
   // 광고 한 편을 다 본 뒤: 다음 광고를 볼지 사용자가 고른다
   let adNext = null;
+  let adOffer = null; // 지금 떠 있는 카드가 권하는 광고 (통계용: 몇 편 중 몇 번째)
   function offerNextAd(got, n, step, play) {
     pauseClock();
     adNext = play;
@@ -812,15 +837,20 @@
       `광고 ${n - got}편을 더 보면 ${HINT_NAME[step]} 힌트를 바로 써요.`;
     $('btn-ad-hint').textContent = `▶ 다음 광고 보기 (${got + 1}/${n})`;
     $('btn-ad-cancel').textContent = '그만 보기';
+    adOffer = { step, nth: got + 1, of: n };
+    track('ad_offer', adOffer);
     $('adoffer').classList.add('show');
   }
   function closeAdOffer() {
+    if (adOffer) track('ad_decline', adOffer);
+    adOffer = null;
     $('adoffer').classList.remove('show');
     resumeClock();
     if (adNext) { adNext = null; toast(`받은 힌트는 남아 있어요 (지금 ${hints()}개)`, 2000); }
   }
   $('btn-ad-cancel').onclick = closeAdOffer;
   $('btn-ad-hint').onclick = () => {
+    adOffer = null;
     $('adoffer').classList.remove('show');
     resumeClock();
     if (adNext) { const play = adNext; adNext = null; return play(); }
@@ -895,6 +925,7 @@
     const ans = st.pieces.filter((p) => p.answer);
     if (on.length === 0) {
       const p = ans[0];
+      trackCoach(1);
       return coachSet('아래 조각 하나를 위쪽 판으로 끌어와요',
         () => pieceCenter(p), () => ({ x: L.board.x + L.board.w / 2, y: L.board.y + L.board.h * 0.4 }));
     }
@@ -903,6 +934,7 @@
       return coachSet('짝이 아닌 조각이에요. 아래 칸으로 돌려보내요',
         () => pieceCenter(stray), () => slotCenter(stray));
     }
+    trackCoach(2);
     if (on.length === 1) {
       const b = on[0], p = ans.find((q) => q !== b);
       const spot = answerSpot(p, b);
@@ -916,6 +948,7 @@
     const r = whole ? P.combine(a.cells, b.cells, Math.round(ix), Math.round(iy)) : null;
     if (r && !r.overlap && r.touching && P.symmetryAxes(r.cells).length) {
       $('btn-check').classList.add('pulse');
+      trackCoach(3);
       return coachSet('접으면 딱 겹치는 모양이 됐어요! 정답을 눌러요');
     }
     const spot = answerSpot(b, a);
@@ -1051,7 +1084,7 @@
   renderPrivacy();
 
   $('btn-start').onclick = () => startLevel(store.get('level', 1));
-  $('btn-home').onclick = () => { stopTimer(); renderTitle(); coachUpdate(); };
+  $('btn-home').onclick = () => { trackLeave('home'); stopTimer(); renderTitle(); coachUpdate(); };
   // ---------- 게임 방법: 챕터마다 쉬운 연습 문제 하나 ----------
   const reachedChapter = () => Math.min(5, Math.ceil(store.get('level', 1) / 20));
   function startPractice(ch) {
@@ -1099,7 +1132,7 @@
   // 앱을 내렸다 돌아오면 그동안 흐른 시간은 빼 준다 (제한 시간이 백그라운드에서 줄지 않게)
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (document.hidden) { hiddenAt = Date.now(); trackLeave('background'); return; }
     if (hiddenAt && st && !st.done && !st.paused && !st.clockPausedAt) st.startedAt += Date.now() - hiddenAt;
     hiddenAt = 0;
   });

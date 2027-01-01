@@ -46,3 +46,4 @@
 | 2026-12-21 | 광고 ID를 빌드 종류로 나눔: 테스트 APK(debug)는 늘 테스트 광고, 실제 광고는 실제 ID가 있을 때 플레이용(release)만. 앱 ID는 build.gradle `ADMOB_APP_ID_REAL`, 광고 단위는 ads.js `REAL_REWARDED_AD_ID` | 스위치 하나(`TESTING`)였으면 실제 ID를 넣는 순간 테스트 APK에도 실제 광고가 나와, 내가 눌러 AdMob 계정이 정지될 위험 |
 | 2026-12-21 | 플레이용 AAB는 출시 태그 `decalco-vX.Y.Z`로만 만든다. versionName = X.Y.Z, versionCode = X*10000+Y*100+Z. main 푸시는 테스트 APK만 | 버전 이름이 1.0.0에 고정돼 있었고, versionCode가 실행 번호라 워크플로 이름을 바꾸면 처음부터 다시 세어 플레이가 거부함. 출시할 버전과 작은 수정이 섞이지 않게 |
 | 2026-12-31 | 실제 AdMob ID(앱 ID·힌트 보상형)를 코드에 넣음. 이제부터 만드는 플레이용 AAB는 실제 광고 | 프로덕션 출시 준비. 테스트 APK는 여전히 테스트 광고. 플레이에서 받은 앱의 광고는 직접 누르지 않는다 |
+| 2027-01-01 | 이탈을 보는 통계 추가(1.0.1 다음 버전부터): `level_leave`(why=home/background, 시간·오답·쓴 힌트), `tutorial_step`(stage 1~3), `ad_offer`/`ad_decline`(step, nth, of). 웹·연습은 안 보냄 | 사용자 요청: 어디서 왜 그만두는지 보려고. 앱 종료 신호가 없어 화면을 내릴 때 보내므로, 이탈은 "나간 뒤 그 단계를 안 깬 사람"으로 센다. 데이터 보안 답변은 이미 "앱 상호작용"에 들어 있어 그대로 |
