@@ -212,6 +212,46 @@ it('단계형 힌트: 가짜 치우기(1, 가짜마다) → 대칭축(1) → 방
   }
 });
 
+it('힌트 점선·대칭축은 늘 판 안에 (2-1, 3-12, 조각을 구석에 둔 때도), 거기 놓으면 풀림', async ({ phone, base }) => {
+  const p = await phone();
+  // 점선이 모두 판 안에 있는지 보고, 점선 왼쪽 위의 판 좌표를 돌려준다
+  const ghostAt = async (what) => {
+    const g = await p.evaluate(() => { const L = window.__decalco.L(), B = L.board; return [...document.querySelectorAll('#stage .hint-ghost')].map((e) => {
+      const x = +e.getAttribute('x') - 2, y = +e.getAttribute('y') - 2; return { x: (x - B.x) / L.S, y: (y - B.y) / L.S, w: B.w / L.S, h: B.h / L.S }; }); });
+    if (!g.length) throw new Error(what + ': 점선이 없음');
+    const bad = g.find((c) => c.x < -0.01 || c.y < -0.01 || c.x + 1 > c.w + 0.01 || c.y + 1 > c.h + 0.01);
+    if (bad) throw new Error(what + ': 점선이 판 밖 ' + JSON.stringify(bad));
+    return { x: Math.min(...g.map((c) => c.x)), y: Math.min(...g.map((c) => c.y)) };
+  };
+  const spot = async () => { for (let i = 0; i < 9; i++) { await p.click('#btn-hint'); await sleep(200); if (await p.evaluate(() => document.querySelectorAll('#stage .hint-ghost').length)) return sleep(250); } };
+  const finish = async (what) => {
+    const at = await ghostAt(what), s = await G(p).st();
+    const ai = s.pieces.findIndex((x) => x.answer && x.loc === 'board'), bi = s.pieces.findIndex((x, i) => x.answer && i !== ai);
+    await drag(p, bi, s.pieces[bi].cells[0], at.x, at.y);
+    await p.click('#btn-check'); await sleep(1400);
+    if (await p.textContent('#result-title') !== '대칭 완성' || !(await p.evaluate(() => document.getElementById('overlay').classList.contains('show')))) throw new Error(what + ': 점선에 놓았는데 정답이 아님: ' + await p.textContent('#toast'));
+  };
+  for (const lv of [21, 52]) { await start(p, base, lv, { hints: '9' }); await spot(); await finish(lv + '단계'); }
+
+  // 기준 조각을 네 구석에 두고 힌트 → 점선이 판 안. 힌트 뒤에 구석으로 옮겨도 마찬가지
+  const answerDrag = async (i, gx, gy) => { const s = await G(p).st(); await drag(p, i, s.pieces[i].cells[0], gx, gy); };
+  for (const [gx, gy] of [[0, 0], [20, 0], [0, 20], [20, 20]]) {
+    await start(p, base, 52, { hints: '9' });
+    const L = await G(p).L(), cx = Math.min(gx, L.board.w / L.S - 1), cy = Math.min(gy, L.board.h / L.S - 1);
+    const ai = (await G(p).st()).pieces.findIndex((x) => x.answer);
+    await answerDrag(ai, cx, cy); await spot(); await ghostAt(`구석 ${gx},${gy} 에서 힌트`);
+    await answerDrag(ai, cx, cy); await sleep(150); await ghostAt(`힌트 뒤 구석 ${gx},${gy}`);
+  }
+  await finish('구석');
+
+  // 두 조각을 다른 데 붙여 둔 채로 힌트를 눌러도 판 안에 보이고 풀린다
+  await start(p, base, 52, { hints: '9' });
+  const s = await G(p).st(), L = await G(p).L(), ids = s.pieces.map((x, i) => (x.answer ? i : -1)).filter((i) => i >= 0);
+  await answerDrag(ids[0], 0, 3); await answerDrag(ids[1], 4, L.board.h / L.S - 3);
+  await spot(); await ghostAt('두 조각이 판에 있을 때');
+  await finish('두 조각이 판에 있을 때');
+});
+
 it('시간 초과 → 다시 도전은 같은 문제', async ({ phone, base }) => {
   const p = await phone();
   await start(p, base, 81);

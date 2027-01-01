@@ -388,6 +388,8 @@
       p.g.classList.add('dragging');
       select(p);
       sfx('pick');
+      fitHint(false, p); // 짝을 판에서 들어 올리면 점선 자리가 다시 판 안에 보이게
+      drawHints();
     }
     const sc = L.S;
     setVis(p, { tx: pt.x - drag.lx * sc, ty: pt.y - drag.ly * sc, sc });
@@ -787,10 +789,37 @@
       if (step === 'axis') toast('접히는 선은 여기예요 (힌트 1개)');
       if (step === 'spot') { if (sol) orientPartner(partner, sol); st.hint.orient = true; toast('점선 자리에 짝 조각을 놓아 보세요 (힌트 3개)', 2400); }
     }
+    fitHint(true);
     sfx('hint');
     updateHint();
     updateLabel();
     coachUpdate();
+  }
+
+  // 힌트(축·자리)가 판 밖으로 나가지 않게: 완성 모양 전체가 판에 들어오도록 기준 조각을 옮긴다.
+  // 짝이 이미 판에 있으면 사용자가 놓은 것을 건드리지 않는다.
+  // move: 힌트를 막 눌렀을 때. 짝도 같이 옮기고, 그래서 판을 벗어나면 짝은 아래 칸으로 돌려보낸다
+  function fitHint(move, lifted) {
+    if (!st || st.done || !st.hint || !(st.hint.axis || st.hint.spot)) return;
+    const { anchor, partner } = hintPair();
+    if (anchor.loc !== 'board' || lifted === anchor) return;
+    const placed = partner.loc === 'board' && lifted !== partner;
+    if (placed && !move) return;
+    const sol = hintSolution(anchor, partner);
+    if (!sol) return;
+    const sa = P.size(anchor.cells), sb = P.size(sol.cells);
+    const x0 = anchor.x + Math.min(0, sol.dx), x1 = anchor.x + Math.max(sa.w, sol.dx + sb.w);
+    const y0 = anchor.y + Math.min(0, sol.dy), y1 = anchor.y + Math.max(sa.h, sol.dy + sb.h);
+    const cols = L.board.w / L.S, rows = L.board.h / L.S;
+    const dx = x0 < 0 ? -x0 : Math.min(0, cols - x1), dy = y0 < 0 ? -y0 : Math.min(0, rows - y1);
+    if (!dx && !dy) return;
+    anchor.x += dx; anchor.y += dy;
+    animateTo(anchor, targetFor(anchor));
+    if (!placed) return;
+    partner.x += dx; partner.y += dy;
+    const sp = P.size(partner.cells), e = 0.01;
+    if (partner.x < -e || partner.y < -e || partner.x + sp.w > cols + e || partner.y + sp.h > rows + e) partner.loc = 'tray';
+    animateTo(partner, targetFor(partner));
   }
 
   // 보여 준 대칭축·자리 점선을 기준 조각 위치에 맞춰 다시 그린다 (coachUpdate 마다)
@@ -918,6 +947,7 @@
   }
 
   function coachUpdate() {
+    fitHint();
     drawHints();
     $('btn-check').classList.remove('pulse');
     if (!st || !st.tutorial || st.done || st.paused || !$('game').classList.contains('active')) return coachSet(null);
